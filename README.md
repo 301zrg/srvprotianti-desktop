@@ -62,7 +62,7 @@ npm run build
 npm run package:portable
 ~~~
 
-上述命令构建无安装器的 exe，再把 exe、默认配置、四语资源和第三方许可放入 release-portable。将其内容复制到游戏根目录使用。可选 npm run build:installer 生成 NSIS 安装器；安装位置必须选择目标游戏根目录，使用环境资源时还须另行复制 `release-portable/srvprotianti-desktop-data/resources/` 到游戏根目录的 `srvprotianti-desktop-data/resources/`。安装器本身未打包这批资源。
+上述命令构建无安装器的 exe，再把 exe、默认配置、四语资源和第三方许可放入 release-portable。将其内容复制到游戏根目录使用。
 
 Windows CI 每次构建提供用于检查的 ZIP 和版本清单 artifact。维护者确认版本后推送与 package.json、tauri.conf.json、Cargo.toml 一致的 `v<版本>` 标签（或既有显式 `release/v<版本>` 分支），CI 才会创建草稿 GitHub Release，上传固定名称 `srvprotianti-desktop-windows-x64.zip` 与 `desktop-update.json`，核对来源标签、附件大小与 SHA-256 后公开并设置 latest。已有 Release 或不明确的发布结果停止待复核，不自动覆盖/重放。介绍页的“最新 Windows ZIP”链接保持可用；检查后的下载使用对应版本标签。解压 ZIP 时将内容直接放进 YGOPro／KoishiPro 根目录，保留 `srvprotianti-desktop-data` 文件夹。
 

@@ -352,7 +352,7 @@ flowchart TB
 
 源码统一归并到 `main`，稳定索引仍由独立的 `page-updates` 历史承载。候选签名前先确认源码及所需可信工具已进入主线；分支保护、本地同步与候选清理规则见 [开发流程](DEVELOPMENT_WORKFLOW.md)。
 
-便携包的环境资源实际路径为 `release-portable/srvprotianti-desktop-data/resources/1103-201103-v7/`。可选 NSIS 构建没有通过 Tauri bundle 配置携带这批环境文件；若使用安装器，须另外保持这个相对游戏根目录的数据目录结构。
+便携包的环境资源实际路径为 `release-portable/srvprotianti-desktop-data/resources/1103-201103-v7/`。
 
 助手更新由 [原生检查器](../src-tauri/src/updater.rs)、[设置页适配](../src/desktop-updates.js) 和 [发布脚本](../scripts/desktop-release.mjs) 协作。检查器以专用 HTTPS 客户端读取最新 Release 的静态 `desktop-update.json`，不依赖 REST API 匿名额度，成功结果缓存 600 秒，失败冷却并保留带原时间的旧结果。共享的附件跳转域名约束归 `release_http.rs`，业务 API 客户端仍禁止跳转。检查后的 ZIP 链接固定已验证版本，页面始终有官方下载页入口；仍由系统浏览器下载、玩家手动覆盖。清单 SHA-256 用于发布附件核对，不宣称助手已校验浏览器下载的 ZIP。完整契约见 [DESIGN](../DESIGN.md#121-助手版本清单2026-10-26-v021)。历史 v0.2.1 / 页面 1.0.2 的标签与制品保持原样，不作为当前最新版说明。
 
