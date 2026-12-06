@@ -5,16 +5,35 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
-const REVISION: &str = "1103-201103-v2";
-/// The only older installed revision this build upgrades in place.
-const PREVIOUS_REVISION: &str = "1103-201103-v1";
-/// v1 -> v2 changes only the zh-CN card database (Gargoyle Clown 42647539
-/// text fix). A managed file still holding the v1 bytes gets the v2 asset;
-/// every other managed file is byte-identical between the two revisions.
-const V1_REPLACEMENTS: &[(&str, &str)] = &[(
-    "74d86a08815739ae2f5be0a0cd0a208f748129409e462fbdfc93a9f7704b749f",
-    "zh-CN/cards.cdb",
-)];
+const REVISION: &str = "1103-201103-v3";
+/// Older installed revisions this build upgrades in place.
+const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2"];
+/// v1/v2 -> v3 updates all four card databases with standardized dual pre/post-errata
+/// descriptions (v1 and v2 share en-US/ja-JP/ko-KR bytes and differ only in zh-CN).
+/// Every managed file holding a reviewed v1 or v2 database SHA gets the v3 asset;
+/// strings.conf and lflist.conf remain byte-identical across revisions.
+const PREVIOUS_REPLACEMENTS: &[(&str, &str)] = &[
+    (
+        "74d86a08815739ae2f5be0a0cd0a208f748129409e462fbdfc93a9f7704b749f",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "1312428d46115a71ac09d35a304a7f7452592a08c2d454e0179d9d25452e245d",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "d2467aab14bce45b43849540bc56574a2d9a4858ab5ea7942d7f7312b419242d",
+        "en-US/cards.cdb",
+    ),
+    (
+        "944b10f9594dbf6effba2cd3c739d61853f4688ba2ca0fe41bdc2b329ac740dd",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "6863eadb4b646c78d70e614cdd1464b9e24671833d6d16214dee90780788627e",
+        "ko-KR/cards.cdb",
+    ),
+];
 const LANGUAGES: [(&str, &str); 4] = [
     ("zh", "zh-CN"),
     ("ja", "ja-JP"),
@@ -155,7 +174,7 @@ fn load_state(root: &Path) -> Result<Option<InstallState>, String> {
     let state: InstallState = serde_json::from_slice(&bytes)
         .map_err(|error| format!("Environment state is damaged; keep its backups: {error}"))?;
     if state.schema_version != 1
-        || (state.revision != REVISION && state.revision != PREVIOUS_REVISION)
+        || (state.revision != REVISION && !PREVIOUS_REVISIONS.contains(&state.revision.as_str()))
     {
         return Err("Unsupported environment state; keep its backups".into());
     }
@@ -680,7 +699,7 @@ pub fn install(root: &Path) -> Result<StateView, String> {
         if state.phase != "active" || state.kind != kind {
             return Err("Environment needs recovery or the game executable changed".into());
         }
-        migrate(root, &mut state, V1_REPLACEMENTS, &|| {
+        migrate(root, &mut state, PREVIOUS_REPLACEMENTS, &|| {
             scripts::game_running(root, &config.game.executable)
         })?;
         for entry in &state.entries {
@@ -793,7 +812,7 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
     if state.phase != "active" {
         return Err("The 1103 environment needs recovery. Close the game, then use Settings > Restore original environment before launching".into());
     }
-    migrate(root, &mut state, V1_REPLACEMENTS, &|| {
+    migrate(root, &mut state, PREVIOUS_REPLACEMENTS, &|| {
         scripts::game_running(root, &config.game.executable)
     })?;
     verified_assets(root)?;
@@ -1112,11 +1131,11 @@ mod tests {
     }
 
     const FAKE_V1_ZH: &[u8] = b"v1 zh-CN database";
+    const FAKE_V2_JA: &[u8] = b"v2 ja-JP database";
 
-    /// Turns a fresh install into what 0.2.2 left behind: a v1 state whose
-    /// managed zh-CN database still holds the old bytes. Returns their hash,
-    /// which stands in for the real v1 hash in the migration table.
-    fn as_v1_install(root: &Path) -> String {
+    /// Turns a fresh install into an older active state whose managed zh-CN
+    /// database holds old bytes. Returns their hash for the migration table.
+    fn as_previous_install(root: &Path, revision: &str) -> String {
         let fake = hash(FAKE_V1_ZH);
         let zh = hash(&asset(root, "zh-CN/cards.cdb").unwrap());
         let mut state = load_state(root).unwrap().unwrap();
@@ -1126,9 +1145,13 @@ mod tests {
                 entry.managed_sha256 = Some(fake.clone());
             }
         }
-        state.revision = PREVIOUS_REVISION.into();
+        state.revision = revision.into();
         save_state(root, &state).unwrap();
         fake
+    }
+
+    fn as_v1_install(root: &Path) -> String {
+        as_previous_install(root, PREVIOUS_REVISIONS[0])
     }
 
     fn migrate_with(root: &Path, table: &[(&str, &str)], running: bool) -> Result<(), String> {
@@ -1137,60 +1160,67 @@ mod tests {
     }
 
     #[test]
-    fn v1_table_targets_only_the_zh_database_and_differs_from_v2() {
-        assert_eq!(V1_REPLACEMENTS.len(), 1);
-        assert_eq!(V1_REPLACEMENTS[0].1, "zh-CN/cards.cdb");
+    fn previous_table_targets_all_four_v1_v2_databases_and_differs_from_v3() {
+        assert_eq!(PREVIOUS_REPLACEMENTS.len(), 5);
         let root = fixture(false);
-        assert_ne!(
-            hash(&asset(&root, "zh-CN/cards.cdb").unwrap()),
-            V1_REPLACEMENTS[0].0
-        );
+        for (old_sha, name) in PREVIOUS_REPLACEMENTS {
+            assert_ne!(hash(&asset(&root, name).unwrap()), *old_sha, "{name}");
+        }
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
-    fn ygopro_v1_zh_database_is_replaced_and_still_restores_originals() {
-        let root = fixture(false);
-        install(&root).unwrap();
-        let fake = as_v1_install(&root);
-        migrate_with(&root, &[(fake.as_str(), "zh-CN/cards.cdb")], false).unwrap();
-        assert_eq!(
-            fs::read(root.join("cards.cdb")).unwrap(),
-            asset(&root, "zh-CN/cards.cdb").unwrap()
-        );
-        let state = load_state(&root).unwrap().unwrap();
-        assert_eq!(state.revision, REVISION);
-        assert_eq!(state.phase, "active");
-        assert!(state
-            .entries
-            .iter()
-            .all(|e| e.pending_previous_sha256.is_none()));
-        let config = settings::load(&root).unwrap();
-        prepare_launch(&root, &config).unwrap();
-        restore(&root).unwrap();
-        assert_eq!(
-            fs::read(root.join("cards.cdb")).unwrap(),
-            b"original root database"
-        );
-        assert_eq!(
-            fs::read(root.join("expansions/extra.cdb")).unwrap(),
-            b"extra database"
-        );
-        fs::remove_dir_all(root).unwrap();
+    fn ygopro_v1_and_v2_databases_are_replaced_and_still_restore_originals() {
+        for prev in PREVIOUS_REVISIONS {
+            let root = fixture(false);
+            install(&root).unwrap();
+            let fake = as_previous_install(&root, prev);
+            migrate_with(&root, &[(fake.as_str(), "zh-CN/cards.cdb")], false).unwrap();
+            assert_eq!(
+                fs::read(root.join("cards.cdb")).unwrap(),
+                asset(&root, "zh-CN/cards.cdb").unwrap()
+            );
+            let state = load_state(&root).unwrap().unwrap();
+            assert_eq!(state.revision, REVISION);
+            assert_eq!(state.phase, "active");
+            assert!(state
+                .entries
+                .iter()
+                .all(|e| e.pending_previous_sha256.is_none()));
+            let config = settings::load(&root).unwrap();
+            prepare_launch(&root, &config).unwrap();
+            restore(&root).unwrap();
+            assert_eq!(
+                fs::read(root.join("cards.cdb")).unwrap(),
+                b"original root database"
+            );
+            assert_eq!(
+                fs::read(root.join("expansions/extra.cdb")).unwrap(),
+                b"extra database"
+            );
+            fs::remove_dir_all(root).unwrap();
+        }
     }
 
     #[test]
-    fn ygopro_v1_in_another_language_only_updates_the_revision() {
+    fn ygopro_v2_non_zh_database_is_replaced_and_restores_originals() {
         let root = fixture(false);
         install(&root).unwrap();
         let mut config = settings::load(&root).unwrap();
         config.ui.language = "ja".into();
         prepare_launch(&root, &config).unwrap();
+        let fake_ja = hash(FAKE_V2_JA);
+        let ja_v3 = hash(&asset(&root, "ja-JP/cards.cdb").unwrap());
         let mut state = load_state(&root).unwrap().unwrap();
-        state.revision = PREVIOUS_REVISION.into();
+        for entry in &mut state.entries {
+            if entry.managed_sha256.as_deref() == Some(ja_v3.as_str()) {
+                fs::write(root.join(&entry.path), FAKE_V2_JA).unwrap();
+                entry.managed_sha256 = Some(fake_ja.clone());
+            }
+        }
+        state.revision = PREVIOUS_REVISIONS[1].into();
         save_state(&root, &state).unwrap();
-        // Production table: no managed file holds the v1 zh-CN bytes.
-        prepare_launch(&root, &config).unwrap();
+        migrate_with(&root, &[(fake_ja.as_str(), "ja-JP/cards.cdb")], false).unwrap();
         assert_eq!(load_state(&root).unwrap().unwrap().revision, REVISION);
         assert_eq!(
             fs::read(root.join("cards.cdb")).unwrap(),
@@ -1211,15 +1241,31 @@ mod tests {
     }
 
     #[test]
-    fn koishi_v1_replaces_only_the_zh_locale_database() {
+    fn koishi_v2_replaces_all_four_locale_databases() {
         let root = fixture(true);
         install(&root).unwrap();
-        let fake = as_v1_install(&root);
-        assert_eq!(
-            fs::read(root.join("locales/1103_zh-CN/cards.cdb")).unwrap(),
-            FAKE_V1_ZH
-        );
-        migrate_with(&root, &[(fake.as_str(), "zh-CN/cards.cdb")], false).unwrap();
+        let mut state = load_state(&root).unwrap().unwrap();
+        let mut table: Vec<(String, String)> = Vec::new();
+        for (_, locale) in LANGUAGES {
+            let asset_name = format!("{locale}/cards.cdb");
+            let current_sha = hash(&asset(&root, &asset_name).unwrap());
+            let old_bytes = format!("old {locale} db").into_bytes();
+            let old_sha = hash(&old_bytes);
+            for entry in &mut state.entries {
+                if entry.managed_sha256.as_deref() == Some(current_sha.as_str()) {
+                    fs::write(root.join(&entry.path), &old_bytes).unwrap();
+                    entry.managed_sha256 = Some(old_sha.clone());
+                }
+            }
+            table.push((old_sha, asset_name));
+        }
+        state.revision = PREVIOUS_REVISIONS[1].into();
+        save_state(&root, &state).unwrap();
+        let refs: Vec<(&str, &str)> = table
+            .iter()
+            .map(|(s, n)| (s.as_str(), n.as_str()))
+            .collect();
+        migrate_with(&root, &refs, false).unwrap();
         for (_, locale) in LANGUAGES {
             assert_eq!(
                 fs::read(root.join(format!("locales/1103_{locale}/cards.cdb"))).unwrap(),
@@ -1256,7 +1302,7 @@ mod tests {
             assert!(migrate_with(&root, &[(fake.as_str(), "zh-CN/cards.cdb")], running).is_err());
             assert_eq!(fs::read(root.join("cards.cdb")).unwrap(), expected);
             let state = load_state(&root).unwrap().unwrap();
-            assert_eq!(state.revision, PREVIOUS_REVISION);
+            assert_eq!(state.revision, PREVIOUS_REVISIONS[0]);
             assert_eq!(state.phase, "active");
             fs::remove_dir_all(root).unwrap();
         }

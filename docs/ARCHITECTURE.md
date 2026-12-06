@@ -42,7 +42,7 @@ flowchart LR
 
 `server.apiBaseUrl` 与 `server.gameHost/gamePort` 是独立配置。桌面页面查询 HTTP API；游戏进程在联机时根据启动参数连接 TCP 服务，卡组编辑和本地录像播放不要求建立这条连接。更改 API 地址不会自动更改游戏目标地址。`srvprotiantiweb` 在这里提供过资源来源，桌面程序运行时不依赖它的网页客户端、WebSocket 链路或浏览器对战运行时。
 
-页面快照位于 `web-source/`；环境资源位于 `src-tauri/resources/environment/1103-201103-v2/`。相邻仓库不是桌面构建命令自动拉取的依赖。页面来源和资源来源分别见 [README](../README.md) 与 [DESIGN 第 14 节](../DESIGN.md#14-1103-环境资源与下载发布补充设计)。
+页面快照位于 `web-source/`；环境资源位于 `src-tauri/resources/environment/1103-201103-v3/`。相邻仓库不是桌面构建命令自动拉取的依赖。页面来源和资源来源分别见 [README](../README.md) 与 [DESIGN 第 14 节](../DESIGN.md#14-1103-环境资源与下载发布补充设计)。
 
 ## 3. 运行组件与信任边界
 
@@ -233,7 +233,7 @@ flowchart LR
     script-trees/<tree706>.json       经 Git 树摘要核对的版本脚本清单缓存
     environment-state.json           资源清单、散列、备份 ID 与阶段
     environment-backups/<UUID>/      环境改动前的文件
-    resources/1103-201103-v2/         随便携包发布的离线环境资源
+    resources/1103-201103-v3/         随便携包发布的离线环境资源
     page-packages/
       state.json                     最高 sequence、当前/候选/上一版与启动确认
       packages/<版本>/manifest.json  已验证的签名清单
@@ -352,7 +352,7 @@ flowchart TB
 
 源码统一归并到 `main`，稳定索引仍由独立的 `page-updates` 历史承载。候选签名前先确认源码及所需可信工具已进入主线；分支保护、本地同步与候选清理规则见 [开发流程](DEVELOPMENT_WORKFLOW.md)。
 
-便携包的环境资源实际路径为 `release-portable/srvprotianti-desktop-data/resources/1103-201103-v2/`。可选 NSIS 构建没有通过 Tauri bundle 配置携带这批环境文件；若使用安装器，须另外保持这个相对游戏根目录的数据目录结构。
+便携包的环境资源实际路径为 `release-portable/srvprotianti-desktop-data/resources/1103-201103-v3/`。可选 NSIS 构建没有通过 Tauri bundle 配置携带这批环境文件；若使用安装器，须另外保持这个相对游戏根目录的数据目录结构。
 
 助手更新由 [原生检查器](../src-tauri/src/updater.rs)、[设置页适配](../src/desktop-updates.js) 和 [发布脚本](../scripts/desktop-release.mjs) 协作。检查器以专用 HTTPS 客户端读取最新 Release 的静态 `desktop-update.json`，不依赖 REST API 匿名额度，成功结果缓存 600 秒，失败冷却并保留带原时间的旧结果。共享的附件跳转域名约束归 `release_http.rs`，业务 API 客户端仍禁止跳转。检查后的 ZIP 链接固定已验证版本，页面始终有官方下载页入口；仍由系统浏览器下载、玩家手动覆盖。清单 SHA-256 用于发布附件核对，不宣称助手已校验浏览器下载的 ZIP。完整契约见 [DESIGN](../DESIGN.md#121-助手版本清单2026-10-26-v021)。历史 v0.2.1 / 页面 1.0.2 的标签与制品保持原样，不作为当前最新版说明。
 

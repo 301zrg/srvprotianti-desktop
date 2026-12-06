@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "generatorVersion": 1,
-  "websiteCommit": "d677554099fd215270e222426c5c83ab1aea88c4",
-  "websiteBaseCommit": "d677554099fd215270e222426c5c83ab1aea88c4",
+  "websiteCommit": "fff0fb31b6f50bebe390b9cfdde9b3ba032c9ef2",
+  "websiteBaseCommit": "fff0fb31b6f50bebe390b9cfdde9b3ba032c9ef2",
   "sourceFiles": [
     {
       "path": "intro.html",
-      "size": 40913,
-      "sha256": "9b07b35b7bb4bd6557d240c0e4c76c7e4fa74df428e094f4749dc5f5b518a25c"
+      "size": 43016,
+      "sha256": "f5a2281302f1133911c163dd0132744824035e3890cdc641354c7d72439c05e9"
     },
     {
       "path": "rooms.html",
-      "size": 16365,
-      "sha256": "dad360bf1df0b5182c9bd7450d5d6679f45be13ac06cb79d97fd479fe5908182"
+      "size": 16368,
+      "sha256": "9a831123f87c3fed2101bcdfff46da24118fbc77e5b30358022becaa4e90f5ee"
     },
     {
       "path": "replays.html",
@@ -21,8 +21,8 @@
     },
     {
       "path": "ladder.html",
-      "size": 19970,
-      "sha256": "27a0760a155aa89cc7c0f39133385c96830745c9980929e5c384c9c22b6d3b89"
+      "size": 24537,
+      "sha256": "dbed8b330319582630d3ef6ad043a12c75e2a9f90de31831c32bbb3517b30375"
     },
     {
       "path": "deck-stats.html",
@@ -81,8 +81,13 @@
     },
     {
       "path": "assets/rating-rules.js",
-      "size": 3751,
-      "sha256": "9fa92379cc40b4a3dfc64e037ae0ffa6f6396dcd80c0fc45a0716b84bb00cd26"
+      "size": 4185,
+      "sha256": "185874ec040987c2c3953bb738030425019d61e7245de95ba75b55ee9444e480"
+    },
+    {
+      "path": "assets/rating-calculator.js",
+      "size": 16518,
+      "sha256": "33c495f73b97d2fd21ad9229443530ef1c33ead8ce44fde969819b4c20963bca"
     },
     {
       "path": "assets/card-images.js",
@@ -93,13 +98,13 @@
   "generatedFiles": [
     {
       "path": "intro.html",
-      "size": 40027,
-      "sha256": "35073903db7f78a56f3fc548d9dc075f607e6dd30f68de29d7816012bacd863c"
+      "size": 42130,
+      "sha256": "00a6aff9310b5719e7b8d67af9b96a42602c2a36f9e3b4927feff184c7ef3238"
     },
     {
       "path": "rooms.html",
-      "size": 16302,
-      "sha256": "6e43a6fd3824a10535491dd630c33b78e86a3afbdf4bd7362065e8bddd762d04"
+      "size": 16305,
+      "sha256": "56cc8df6d32b02e0be6faab3b1c6bed34fa65aaa6fcb0bce4b88a665b6629fcb"
     },
     {
       "path": "replays.html",
@@ -108,8 +113,8 @@
     },
     {
       "path": "ladder.html",
-      "size": 19919,
-      "sha256": "23616c67d0b7010f96972b22fe7abb5c33811dc2b12d1a61dc27b8e08f25b3ab"
+      "size": 24486,
+      "sha256": "f45dbd97bb1d0023bef47eb61d19ccfbc04ddc64f5b85bf09b89bc609d8d842d"
     },
     {
       "path": "deck-stats.html",
@@ -168,8 +173,13 @@
     },
     {
       "path": "rating-rules.js",
-      "size": 3751,
-      "sha256": "9fa92379cc40b4a3dfc64e037ae0ffa6f6396dcd80c0fc45a0716b84bb00cd26"
+      "size": 4185,
+      "sha256": "185874ec040987c2c3953bb738030425019d61e7245de95ba75b55ee9444e480"
+    },
+    {
+      "path": "rating-calculator.js",
+      "size": 16518,
+      "sha256": "33c495f73b97d2fd21ad9229443530ef1c33ead8ce44fde969819b4c20963bca"
     },
     {
       "path": "card-images.js",
