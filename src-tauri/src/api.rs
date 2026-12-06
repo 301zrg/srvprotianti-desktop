@@ -59,9 +59,13 @@ fn permitted(method: &str, route: &str) -> bool {
             && name.to_ascii_lowercase().ends_with(".ydk");
     }
     match (method, pathname) {
-        ("POST", "/api/ladder/player" | "/api/ladder/player/deck" | "/api/ladder/player/stats") => {
-            true
-        }
+        (
+            "POST",
+            "/api/ladder/player"
+            | "/api/ladder/player/deck"
+            | "/api/ladder/player/stats"
+            | "/api/ladder/rating-preview",
+        ) => true,
         (
             "GET",
             "/api/public/rooms"
@@ -160,6 +164,7 @@ mod tests {
     fn rejects_unapproved_and_traversal_routes() {
         assert!(permitted("GET", "/api/public/rooms?t=1"));
         assert!(permitted("POST", "/api/ladder/player/deck"));
+        assert!(permitted("POST", "/api/ladder/rating-preview"));
         assert!(!permitted("GET", "/api/getrooms"));
         assert!(!permitted("GET", "/api/public/replay/..%2fsecret.yrp"));
         assert!(!permitted("POST", "/api/public/replay/x.yrp"));
