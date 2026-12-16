@@ -1,48 +1,53 @@
 {
   "schemaVersion": 1,
   "generatorVersion": 1,
-  "websiteCommit": "fff0fb31b6f50bebe390b9cfdde9b3ba032c9ef2",
-  "websiteBaseCommit": "fff0fb31b6f50bebe390b9cfdde9b3ba032c9ef2",
+  "websiteCommit": "70d75e7aa87a1c04e1e99eb58c722caa92dc32b2",
+  "websiteBaseCommit": "70d75e7aa87a1c04e1e99eb58c722caa92dc32b2",
   "sourceFiles": [
     {
       "path": "intro.html",
-      "size": 43016,
-      "sha256": "f5a2281302f1133911c163dd0132744824035e3890cdc641354c7d72439c05e9"
+      "size": 43240,
+      "sha256": "e28f8af1599fe32df90982430a16f87bcf9bd61361604324275e35ac40dad9d0"
     },
     {
       "path": "rooms.html",
-      "size": 16368,
-      "sha256": "9a831123f87c3fed2101bcdfff46da24118fbc77e5b30358022becaa4e90f5ee"
+      "size": 16592,
+      "sha256": "625deb3443f210bc58d97953916be3edba883b276fabce431a741bdac335c057"
     },
     {
       "path": "replays.html",
-      "size": 17747,
-      "sha256": "9a20e3c07272b70f0d5a1615280040242d118bcc823e7778698d4a2d05c1ec89"
+      "size": 17971,
+      "sha256": "be93fe0feffaf0b6cf660b6bf9e482f3a6d98dbb0a71dd2a8f15b8d16a684c97"
     },
     {
       "path": "ladder.html",
-      "size": 24537,
-      "sha256": "dbed8b330319582630d3ef6ad043a12c75e2a9f90de31831c32bbb3517b30375"
+      "size": 24761,
+      "sha256": "6506ccca8caf37a6ac9152fe173532ce80bae39e8fa9669ee0022937904533bf"
     },
     {
       "path": "deck-stats.html",
-      "size": 12359,
-      "sha256": "f9373884a05e308574ee237a5d60c54766a733a40bf1752f236b78f910f5d867"
+      "size": 12583,
+      "sha256": "d50bf7ec0d3a35a73446f2dfb24acaebf8202c9945030fe79454e68996ecbc15"
     },
     {
       "path": "player-stats.html",
-      "size": 20468,
-      "sha256": "d3a2664d51c59c795a2c7f8b8cc3a58e54f59884554ec831950987d338736195"
+      "size": 20692,
+      "sha256": "77c0911ab9001bd3407ffb10840f390b97b054e15e307d8c1ab3ac280f7d3b93"
     },
     {
       "path": "usage-stats.html",
-      "size": 33914,
-      "sha256": "8b8f109f38c3c7e7d24903d44d9b4944fc8ea3a65026e333dcaee38ef13e5bd9"
+      "size": 34069,
+      "sha256": "7e6196050598462d0d7f2aa8ce81879495ae95351de8829add0a01397db64200"
     },
     {
       "path": "deck-detail.html",
-      "size": 14155,
-      "sha256": "7902ccc40676aa025e9d55019b8c9d9abe0ff4b4e6953ecc6d63b15cc9c17063"
+      "size": 14310,
+      "sha256": "4b61ccc25c16d3aba732853bc9a0d073b514519d4670dc03e5842056092ac005"
+    },
+    {
+      "path": "rulings.html",
+      "size": 3075,
+      "sha256": "da6b1c1954ce57fde870aabcfdc8b7c2e60dacfdc76ede6229803a38f179974e"
     },
     {
       "path": "assets/common.css",
@@ -50,9 +55,44 @@
       "sha256": "49a5556aa56c4c637a7b09a3368c969533cdca0c83e6a6773a2ea45e69bafaa5"
     },
     {
+      "path": "assets/rulings.css",
+      "size": 13178,
+      "sha256": "67fa241302cc3e74230b3e3997468fc6d79e8ea97274474b87e7476ccefdc3ab"
+    },
+    {
       "path": "assets/site-shell.js",
-      "size": 28679,
-      "sha256": "21550a2d3b20a52d61af8831e467e80198ad83aa08425e99e3a7dd838c377a37"
+      "size": 28927,
+      "sha256": "edc603b6cf5933acb659ead0321471ca7c4719a8f089e09d432cc0553a28aa53"
+    },
+    {
+      "path": "assets/rulings.js",
+      "size": 19481,
+      "sha256": "7a10dbf7aa918f51fc758ecb54127b6ca3f252fbd624ea29d5b0969c51f2e75e"
+    },
+    {
+      "path": "assets/rulings-manifest.json",
+      "size": 505,
+      "sha256": "03a6d4d106c3c9d0c8b570267a001c8d2accd08ee0b2136ba7f91ff43dc0835e"
+    },
+    {
+      "path": "assets/rulings-zh.json",
+      "size": 101414,
+      "sha256": "33ae10e2a348bbedb30580e52d11ccca6ba77503a2cc0d0c687ff7d365b4f7c0"
+    },
+    {
+      "path": "assets/rulings-ja.json",
+      "size": 114170,
+      "sha256": "bb447a28c62f2c7211cdc736a4e516eb55c971cc9af94ec1e4fa52d3143b3411"
+    },
+    {
+      "path": "assets/rulings-en.json",
+      "size": 106668,
+      "sha256": "da823807c8df5371999b6d936dfe41019b04a3582e165874dfb0df920be1f491"
+    },
+    {
+      "path": "assets/rulings-ko.json",
+      "size": 111304,
+      "sha256": "84de59350f5c127082f63da29b7f961c6dd07c9ac125f4fcb1219963892decfc"
     },
     {
       "path": "assets/stats-export.js",
@@ -98,43 +138,48 @@
   "generatedFiles": [
     {
       "path": "intro.html",
-      "size": 42130,
-      "sha256": "00a6aff9310b5719e7b8d67af9b96a42602c2a36f9e3b4927feff184c7ef3238"
+      "size": 42202,
+      "sha256": "6507786e8707bc6acbb385310087443310a2dc5054368ed8df3dd7a04a7e9a7c"
     },
     {
       "path": "rooms.html",
-      "size": 16305,
-      "sha256": "56cc8df6d32b02e0be6faab3b1c6bed34fa65aaa6fcb0bce4b88a665b6629fcb"
+      "size": 16377,
+      "sha256": "8d0f8ef6c2f3025b8d7eb5563af2ab9c7cc44048106cfeeb60e3e25aea26908f"
     },
     {
       "path": "replays.html",
-      "size": 16641,
-      "sha256": "72e68fee24a2d2c8e9eb42a55f51e077c51185691fc0824c6e6be9a4a6fde293"
+      "size": 16713,
+      "sha256": "e82a6e9a666028a8a1dcab2b058d48376417f0714a2f6f721d7f1570c5bc4a89"
     },
     {
       "path": "ladder.html",
-      "size": 24486,
-      "sha256": "f45dbd97bb1d0023bef47eb61d19ccfbc04ddc64f5b85bf09b89bc609d8d842d"
+      "size": 24558,
+      "sha256": "fbf92096cff2f451011a916c9eb52fc0523a3068b4b23e04418cd39a80744313"
     },
     {
       "path": "deck-stats.html",
-      "size": 12281,
-      "sha256": "16fa8fc8b9f2749e1ac39344336d9cf9409da7a94dbc59245a76ad8f1a1dd026"
+      "size": 12353,
+      "sha256": "a8e3c84816fa05b540ba142b1794d4c9b986ba6d4e4c7e069ed7239d3bb26662"
     },
     {
       "path": "player-stats.html",
-      "size": 19247,
-      "sha256": "6db736236cf37f5b5e684e0876396d12f64657a13dae920650901aeb99a815cd"
+      "size": 19319,
+      "sha256": "3117c32306c2ccb6d4591482058a508ddbd6f578cda8e45a188be4a84d66653b"
     },
     {
       "path": "usage-stats.html",
-      "size": 33851,
-      "sha256": "cd3f36f85e46c2634eea08d4ae9b4baa9e584576fb86553e093c2a993c91bbfd"
+      "size": 33854,
+      "sha256": "0997571c73675d37c444bd02c8390d0757b7e93a46596535f0320c477b901719"
     },
     {
       "path": "deck-detail.html",
-      "size": 13607,
-      "sha256": "7f4630ac0d3c4ed2385f69d2f0cbd882e5d2902cdb00c3a268f3491c31eb78ea"
+      "size": 13610,
+      "sha256": "3fbb508ad051b32b7673d088340cc86d152ea4fc89766fcd0624872d7cbc7a29"
+    },
+    {
+      "path": "rulings.html",
+      "size": 2860,
+      "sha256": "0d4e913a631494116608f265ce53531c42b825c5ea8c5b31041818c22309cec0"
     },
     {
       "path": "common.css",
@@ -142,9 +187,44 @@
       "sha256": "ff14f31e8adbab4617c02be9d134d9b56ee4f6f3a641331730bb1cfb3961d18e"
     },
     {
+      "path": "rulings.css",
+      "size": 13178,
+      "sha256": "67fa241302cc3e74230b3e3997468fc6d79e8ea97274474b87e7476ccefdc3ab"
+    },
+    {
       "path": "site-shell.js",
-      "size": 28988,
-      "sha256": "258837fda71d59e38cca82954a24f5103bdda0be2bb07ab02da01bcc5cbaa102"
+      "size": 29236,
+      "sha256": "235ef2b6b62c569166c2a4c2014fe6ea3096ffb30cc76d7927512b7d6f531433"
+    },
+    {
+      "path": "rulings.js",
+      "size": 19481,
+      "sha256": "7a10dbf7aa918f51fc758ecb54127b6ca3f252fbd624ea29d5b0969c51f2e75e"
+    },
+    {
+      "path": "rulings-manifest.json",
+      "size": 505,
+      "sha256": "03a6d4d106c3c9d0c8b570267a001c8d2accd08ee0b2136ba7f91ff43dc0835e"
+    },
+    {
+      "path": "rulings-zh.json",
+      "size": 101414,
+      "sha256": "33ae10e2a348bbedb30580e52d11ccca6ba77503a2cc0d0c687ff7d365b4f7c0"
+    },
+    {
+      "path": "rulings-ja.json",
+      "size": 114170,
+      "sha256": "bb447a28c62f2c7211cdc736a4e516eb55c971cc9af94ec1e4fa52d3143b3411"
+    },
+    {
+      "path": "rulings-en.json",
+      "size": 106668,
+      "sha256": "da823807c8df5371999b6d936dfe41019b04a3582e165874dfb0df920be1f491"
+    },
+    {
+      "path": "rulings-ko.json",
+      "size": 111304,
+      "sha256": "84de59350f5c127082f63da29b7f961c6dd07c9ac125f4fcb1219963892decfc"
     },
     {
       "path": "stats-export.js",

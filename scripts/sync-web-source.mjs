@@ -5,8 +5,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=path.resolve(import.meta.dirname,'..');
-const pages=['intro','rooms','replays','ladder','deck-stats','player-stats','usage-stats','deck-detail'];
-const assets=['common.css','site-shell.js','stats-export.js','stats-workbook.js','exceljs-4.4.0.min.js','player-duel-stats.js','deck-card-usage.js','rating-rules.js','rating-calculator.js','card-images.js'];
+const pages=['intro','rooms','replays','ladder','deck-stats','player-stats','usage-stats','deck-detail','rulings'];
+const assets=['common.css','rulings.css','site-shell.js','rulings.js','rulings-manifest.json','rulings-zh.json','rulings-ja.json','rulings-en.json','rulings-ko.json','stats-export.js','stats-workbook.js','exceljs-4.4.0.min.js','player-duel-stats.js','deck-card-usage.js','rating-rules.js','rating-calculator.js','card-images.js'];
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const inputs=[...pages.map(page=>page+'.html'),...assets.map(asset=>'assets/'+asset)];
 const outputs=[...pages.map(page=>page+'.html'),...assets];
@@ -38,7 +38,7 @@ export async function verifySynchronizedSource(directory,manifest) {
 
 export function adaptPage(page,html) {
   if (/<[^>]*\son[a-z]+\s*=/i.test(html)) throw Error(page+': inline event attributes are forbidden');
-  html=html.replace(/<(?:script|link)\b[^>]*(?:src|href)="\/assets\/(?:web-client-config|deck-web-open|replay-web-open)(?:\.js|\.css)[^"]*"[^>]*>(?:<\/script>)?/g,'');
+  html=html.replace(/<(?:script|link)\b[^>]*(?:src|href)="\/assets\/(?:web-client-config|deck-web-open|replay-web-open|card-search)(?:\.js|\.css)[^"]*"[^>]*>(?:<\/script>)?/g,'');
   if(page==='intro') {
     html=html.replace(/<script src="\/assets\/intro-web\.js[^"]*"><\/script>/g,'')
       .replace(/<p data-web-intro>[\s\S]*?<\/p>/g,'').replace('SrvproIntroWeb.apply(I18N);','');

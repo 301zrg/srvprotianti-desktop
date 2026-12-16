@@ -16,8 +16,8 @@ const EXTENSIONS = new Set('html css js mjs json png jpg jpeg gif svg webp ico a
 const RESOURCE_DIRS = new Set('private config game games ygopro script scripts expansions replay replays deck decks database db card cards resources node_modules'.split(' '));
 const CONFIG_FILES = new Set('config.json settings.json account.json accounts.json player.json players.json userdata.json key.json tauri.conf.json package.json package-lock.json tsconfig.json cargo.json'.split(' '));
 const WEBSITE_SOURCE_FILES = [
-  ...'intro rooms replays ladder deck-stats player-stats usage-stats deck-detail'.split(' ').map(name => `${name}.html`),
-  ...'common.css site-shell.js stats-export.js stats-workbook.js exceljs-4.4.0.min.js player-duel-stats.js deck-card-usage.js rating-rules.js rating-calculator.js card-images.js'.split(' ').map(name => `assets/${name}`)
+  ...'intro rooms replays ladder deck-stats player-stats usage-stats deck-detail rulings'.split(' ').map(name => `${name}.html`),
+  ...'common.css rulings.css site-shell.js rulings.js rulings-manifest.json rulings-zh.json rulings-ja.json rulings-en.json rulings-ko.json stats-export.js stats-workbook.js exceljs-4.4.0.min.js player-duel-stats.js deck-card-usage.js rating-rules.js rating-calculator.js card-images.js'.split(' ').map(name => `assets/${name}`)
 ];
 const PRIVATE_KEY = /-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/;
 const sha256 = data => createHash('sha256').update(data).digest('hex');
