@@ -9,7 +9,7 @@ const assetRoot = path.join(publicRoot, 'assets');
 const pageScriptRoot = path.join(assetRoot, 'pages');
 const pages = [
   'intro', 'rooms', 'replays', 'ladder', 'deck-stats',
-  'player-stats', 'usage-stats', 'deck-detail', 'settings'
+  'player-stats', 'usage-stats', 'deck-detail', 'rulings', 'settings'
 ];
 
 const sourceManifest = JSON.parse(await readFile(path.join(source, 'source-manifest.json'), 'utf8'));
@@ -19,6 +19,9 @@ await mkdir(pageScriptRoot, { recursive: true });
 await copyFile(path.join(source, 'site-shell.js'), path.join(assetRoot, 'site-shell.js'));
 await copyFile(path.join(source, 'source-manifest.json'), path.join(publicRoot, 'source-manifest.json'));
 await copyFile(path.join(root, 'src', 'desktop-updates.js'), path.join(assetRoot, 'desktop-updates.js'));
+for (const name of ['rulings.css', 'rulings.js', 'rulings-manifest.json', 'rulings-zh.json', 'rulings-ja.json', 'rulings-en.json', 'rulings-ko.json']) {
+  await copyFile(path.join(source, name), path.join(assetRoot, name));
+}
 for (const name of ['stats-export', 'stats-workbook', 'exceljs-4.4.0.min', 'player-duel-stats', 'deck-card-usage', 'rating-rules', 'rating-calculator', 'card-images', 'self-query', 'page-updates']) {
   await copyFile(path.join(source, name + '.js'), path.join(assetRoot, name + '.js'));
 }
