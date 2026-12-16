@@ -5,13 +5,12 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
-const REVISION: &str = "1103-201103-v3";
+const REVISION: &str = "1103-201103-v7";
 /// Older installed revisions this build upgrades in place.
-const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2"];
-/// v1/v2 -> v3 updates all four card databases with standardized dual pre/post-errata
-/// descriptions (v1 and v2 share en-US/ja-JP/ko-KR bytes and differ only in zh-CN).
-/// Every managed file holding a reviewed v1 or v2 database SHA gets the v3 asset;
-/// strings.conf and lflist.conf remain byte-identical across revisions.
+const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2", "1103-201103-v3"];
+/// v1/v2/v3 -> v7 replaces reviewed historical databases with the v7 assets.
+/// v1 and v2 share en-US/ja-JP/ko-KR bytes and differ only in zh-CN.
+/// strings.conf and lflist.conf remain byte-identical across these revisions.
 const PREVIOUS_REPLACEMENTS: &[(&str, &str)] = &[
     (
         "74d86a08815739ae2f5be0a0cd0a208f748129409e462fbdfc93a9f7704b749f",
@@ -31,6 +30,22 @@ const PREVIOUS_REPLACEMENTS: &[(&str, &str)] = &[
     ),
     (
         "6863eadb4b646c78d70e614cdd1464b9e24671833d6d16214dee90780788627e",
+        "ko-KR/cards.cdb",
+    ),
+    (
+        "a418dcf0f90686e056bd057d5001a783768fe4380745ed99d09204f0f356037f",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "b6065aae20f9c913b8b10de8690d385c9f4d8aa543dac57f2fd1fef5419974aa",
+        "en-US/cards.cdb",
+    ),
+    (
+        "d6b8be0668c531140a9ccad8f7e11f8d490d0ade2d45cbadf19531c2869a3e20",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "28fd0cc6f7c3d811cd2ebdf06fcb09e111898bbd5df3cfd335778fae49a5e082",
         "ko-KR/cards.cdb",
     ),
 ];
@@ -627,7 +642,7 @@ fn stage_expansion_databases(root: &Path, state: &mut InstallState) -> Result<()
     Ok(())
 }
 
-/// Upgrades an active v1 installation in place. Nothing is written unless every
+/// Upgrades an active v1/v2/v3 installation in place. Nothing is written unless every
 /// managed file still matches its record and the game is closed; a failed write
 /// falls back to the player's original files, like any other environment write.
 fn migrate(
@@ -1160,8 +1175,8 @@ mod tests {
     }
 
     #[test]
-    fn previous_table_targets_all_four_v1_v2_databases_and_differs_from_v3() {
-        assert_eq!(PREVIOUS_REPLACEMENTS.len(), 5);
+    fn previous_table_targets_all_four_v1_v2_v3_databases_and_differs_from_v7() {
+        assert_eq!(PREVIOUS_REPLACEMENTS.len(), 9);
         let root = fixture(false);
         for (old_sha, name) in PREVIOUS_REPLACEMENTS {
             assert_ne!(hash(&asset(&root, name).unwrap()), *old_sha, "{name}");
@@ -1170,7 +1185,7 @@ mod tests {
     }
 
     #[test]
-    fn ygopro_v1_and_v2_databases_are_replaced_and_still_restore_originals() {
+    fn ygopro_previous_databases_are_replaced_and_still_restore_originals() {
         for prev in PREVIOUS_REVISIONS {
             let root = fixture(false);
             install(&root).unwrap();
@@ -1284,6 +1299,98 @@ mod tests {
             b"base database"
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    fn published_v3_database(locale: &str) -> Vec<u8> {
+        let reference = format!(
+            "c2faf62ad3963e0c139df63424ccf26d0f2a9ff8:src-tauri/resources/environment/1103-201103-v3/{locale}/cards.cdb"
+        );
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(env!("CARGO_MANIFEST_DIR"))
+            .arg("show")
+            .arg(reference)
+            .output()
+            .expect("git is required for the real v3 migration regression");
+        assert!(
+            output.status.success(),
+            "Fetch the published v0.2.8 commit first"
+        );
+        output.stdout
+    }
+
+    #[test]
+    fn published_v3_ygopro_and_koishi_migrate_to_v7_and_keep_original_backups() {
+        for koishi in [false, true] {
+            let root = fixture(koishi);
+            install(&root).unwrap();
+            let mut state = load_state(&root).unwrap().unwrap();
+            let backup_id = state.backup_id.clone();
+            for (_, locale) in LANGUAGES {
+                let name = format!("{locale}/cards.cdb");
+                let bytes = published_v3_database(locale);
+                let old_hash = hash(&bytes);
+                assert!(PREVIOUS_REPLACEMENTS
+                    .iter()
+                    .any(|(old, target)| *old == old_hash.as_str() && *target == name.as_str()));
+                let relative = if koishi {
+                    format!("locales/1103_{locale}/cards.cdb")
+                } else if locale == "zh-CN" {
+                    "cards.cdb".to_string()
+                } else {
+                    continue;
+                };
+                let entry = state
+                    .entries
+                    .iter_mut()
+                    .find(|entry| entry.path == relative)
+                    .unwrap();
+                fs::write(root.join(&relative), bytes).unwrap();
+                entry.managed_sha256 = Some(old_hash);
+            }
+            state.revision = "1103-201103-v3".into();
+            save_state(&root, &state).unwrap();
+            let old_state = fs::read(state_path(&root)).unwrap();
+            assert!(migrate_with(&root, PREVIOUS_REPLACEMENTS, true).is_err());
+            assert_eq!(fs::read(state_path(&root)).unwrap(), old_state);
+            migrate_with(&root, PREVIOUS_REPLACEMENTS, false).unwrap();
+            let migrated = load_state(&root).unwrap().unwrap();
+            assert_eq!(migrated.revision, REVISION);
+            assert_eq!(migrated.backup_id, backup_id);
+            assert_eq!(migrated.phase, "active");
+            for (_, locale) in LANGUAGES {
+                let relative = if koishi {
+                    format!("locales/1103_{locale}/cards.cdb")
+                } else if locale == "zh-CN" {
+                    "cards.cdb".to_string()
+                } else {
+                    continue;
+                };
+                assert_eq!(
+                    fs::read(root.join(relative)).unwrap(),
+                    asset(&root, &format!("{locale}/cards.cdb")).unwrap()
+                );
+            }
+            restore(&root).unwrap();
+            assert_eq!(
+                fs::read(root.join("cards.cdb")).unwrap(),
+                b"original root database"
+            );
+            assert_eq!(
+                fs::read(root.join("expansions/extra.cdb")).unwrap(),
+                b"extra database"
+            );
+            if koishi {
+                for (_, locale) in LANGUAGES {
+                    assert!(!root.join(format!("locales/1103_{locale}")).exists());
+                    assert_eq!(
+                        fs::read(root.join(format!("locales/{locale}/cards.cdb"))).unwrap(),
+                        b"base database"
+                    );
+                }
+            }
+            fs::remove_dir_all(root).unwrap();
+        }
     }
 
     #[test]
