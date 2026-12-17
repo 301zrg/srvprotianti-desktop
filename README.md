@@ -4,7 +4,7 @@
 
 **下载：[最新版 Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)**　解压后把全部内容直接放进 YGOPro 或 KoishiPro 的根目录（保留 `srvprotianti-desktop-data` 文件夹），运行助手即可。
 
-> **本程序已停止发布新版**，当前版本 v0.2.6 继续可用。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
+> **本程序已暂缓发布新版**，当前版本 v0.2.9（含 1103-201103-v7 四语卡库与 1.0.11 签名页面）继续可用。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
 
 - 不想装软件：直接用网页版 <https://ocg1103nexus.com>
 - 有问题：[Discord](https://discord.gg/mkRz8mWRdq)
@@ -12,7 +12,7 @@
 
 **English:** A small Windows helper for YGOPro / KoishiPro players of the Yu-Gi-Oh! OCG **"1103" format** (March 2011 banlist, Master Rule 2): one-click ranked matchmaking, automatic updates of the old-ruling scripts, the 1103 card pool and banlist, and opening decks and replays straight from the ladder website.
 **Download the [latest Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)** and extract everything into your YGOPro or KoishiPro root folder (keep the `srvprotianti-desktop-data` folder).
-**No new releases are planned**; v0.2.6 keeps working, and script updates are still delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
+**No new releases are currently planned**; v0.2.9 keeps working, and script updates are still delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
 
 ---
 
@@ -20,7 +20,7 @@
 
 放在 YGOPro 或 KoishiPro 根目录的 Windows 桌面客户端。独立签名页面更新自 v0.2.0 起提供，正式版本见 [Releases](https://github.com/301zrg/srvprotianti-desktop/releases)。需求与验收范围见 [DESIGN.md](DESIGN.md)。
 
-2026-11-12 核验：正式程序为 [v0.2.6](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.6)，签名页面为 [1.0.9](https://github.com/301zrg/srvprotianti-desktop/releases/tag/pages-v1.0.9)（sequence 10、最低程序版本 0.2.6）。独立页面更新在下载成功后的下一次启动启用；发布成功不表示两种游戏的全部真实操作已经验收。
+2026-12-18 核验：当前 `main`（`453876d`）对应正式程序 [v0.2.9](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.9)（随包 `1103-201103-v7` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用；发布成功不表示两种游戏的全部真实操作已经验收。
 
 维护者从 [当前实现架构](docs/ARCHITECTURE.md) 查看模块、调用流程、文件归属和构建发布关系；该文档区分已实现行为、设计目标与尚待游戏实测的项目。
 每次改动按 [架构维护规范](docs/ARCHITECTURE.md#9-架构影响与图文同步) 判断影响；关系变化时同步对应图和说明，现有图文准确且已覆盖时保留。
