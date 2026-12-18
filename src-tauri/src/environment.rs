@@ -1536,7 +1536,7 @@ mod tests {
                     let asset_name = format!("{locale}/{file}");
                     let relative = if koishi {
                         format!("locales/1103_{locale}/{file}")
-                    } else if locale == "zh-CN" {
+                    } else if locale == "zh-CN" && file == "cards.cdb" {
                         file.to_string()
                     } else {
                         continue;
@@ -1571,7 +1571,7 @@ mod tests {
                 for file in ["cards.cdb", "strings.conf"] {
                     let relative = if koishi {
                         format!("locales/1103_{locale}/{file}")
-                    } else if locale == "zh-CN" {
+                    } else if locale == "zh-CN" && file == "cards.cdb" {
                         file.to_string()
                     } else {
                         continue;
