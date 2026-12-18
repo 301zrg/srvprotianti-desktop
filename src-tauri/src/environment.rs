@@ -1389,21 +1389,17 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    fn published_v3_database(locale: &str) -> Vec<u8> {
-        let reference = format!(
-            "c2faf62ad3963e0c139df63424ccf26d0f2a9ff8:src-tauri/resources/environment/1103-201103-v3/{locale}/cards.cdb"
-        );
+    fn published_asset(commit: &str, revision: &str, name: &str) -> Vec<u8> {
+        let reference =
+            format!("{commit}:src-tauri/resources/environment/1103-201103-{revision}/{name}");
         let output = std::process::Command::new("git")
             .arg("-C")
             .arg(env!("CARGO_MANIFEST_DIR"))
             .arg("show")
-            .arg(reference)
+            .arg(&reference)
             .output()
-            .expect("git is required for the real v3 migration regression");
-        assert!(
-            output.status.success(),
-            "Fetch the published v0.2.8 commit first"
-        );
+            .expect("git is required for the migration regression");
+        assert!(output.status.success(), "Fetch fixture {reference} first");
         output.stdout
     }
 
@@ -1416,7 +1412,8 @@ mod tests {
             let backup_id = state.backup_id.clone();
             for (_, locale) in LANGUAGES {
                 let name = format!("{locale}/cards.cdb");
-                let bytes = published_v3_database(locale);
+                let bytes =
+                    published_asset("c2faf62ad3963e0c139df63424ccf26d0f2a9ff8", "v3", &name);
                 let old_hash = hash(&bytes);
                 assert!(PREVIOUS_REPLACEMENTS
                     .iter()
@@ -1483,54 +1480,11 @@ mod tests {
 
     #[test]
     fn v7_ygopro_and_koishi_migrate_databases_and_strings_to_v8_and_keep_backups() {
-        let v7_entries: [(&str, &str); 8] = [
-            (
-                "dbe04ae2111503b3586fd07223b4f56f1e47419a40773a7a7c5ca82fd3ce6f7c",
-                "en-US/cards.cdb",
-            ),
-            (
-                "726f9467495e8ed271035d712f2584b6e981539690cbf4237f50229d9b0bc823",
-                "en-US/strings.conf",
-            ),
-            (
-                "5d3ee83941f2cbf2ff7cf3bc452be4210c5f0273af41a9a0f0a5bf2854bbf5d6",
-                "ja-JP/cards.cdb",
-            ),
-            (
-                "54718ad6eb701f2bbe1ec07fb0a52c09c4378a050a877857af555a1a1c77ef67",
-                "ja-JP/strings.conf",
-            ),
-            (
-                "a9b9d046a56c1e0f3fee1a17a4d59f26df378fab84f4e66d0268d0834d954a28",
-                "ko-KR/cards.cdb",
-            ),
-            (
-                "2e7f725d7a6ba9db978a70cb738559a47de6a6f8e7bad11cc33fc9e1bfa2cf44",
-                "ko-KR/strings.conf",
-            ),
-            (
-                "3b086ea654e2412e0b8a204a095372b8c7c8358e7fb3e7c5ecb135bb9be56d8a",
-                "zh-CN/cards.cdb",
-            ),
-            (
-                "f387fb5904f9e2c6977470f1240bf2ef68bf1d453b9cffa4b4f7711767a08191",
-                "zh-CN/strings.conf",
-            ),
-        ];
-        for (old_sha, name) in v7_entries {
-            assert!(
-                PREVIOUS_REPLACEMENTS
-                    .iter()
-                    .any(|(sha, target)| *sha == old_sha && *target == name),
-                "missing v7 replacement entry for {name}"
-            );
-        }
         for koishi in [false, true] {
             let root = fixture(koishi);
             install(&root).unwrap();
             let mut state = load_state(&root).unwrap().unwrap();
             let backup_id = state.backup_id.clone();
-            let mut table: Vec<(String, String)> = Vec::new();
             for (_, locale) in LANGUAGES {
                 for file in ["cards.cdb", "strings.conf"] {
                     let asset_name = format!("{locale}/{file}");
@@ -1541,7 +1495,11 @@ mod tests {
                     } else {
                         continue;
                     };
-                    let old_bytes = format!("simulated v7 {locale}/{file}").into_bytes();
+                    let old_bytes = published_asset(
+                        "eb21a917b192c037010b8f30e7ed6583a33639f8",
+                        "v7",
+                        &asset_name,
+                    );
                     let old_sha = hash(&old_bytes);
                     let entry = state
                         .entries
@@ -1549,20 +1507,18 @@ mod tests {
                         .find(|entry| entry.path == relative)
                         .unwrap();
                     fs::write(root.join(&relative), &old_bytes).unwrap();
-                    entry.managed_sha256 = Some(old_sha.clone());
-                    table.push((old_sha, asset_name));
+                    assert!(PREVIOUS_REPLACEMENTS
+                        .iter()
+                        .any(|(sha, target)| *sha == old_sha && *target == asset_name));
+                    entry.managed_sha256 = Some(old_sha);
                 }
             }
             state.revision = "1103-201103-v7".into();
             save_state(&root, &state).unwrap();
-            let refs: Vec<(&str, &str)> = table
-                .iter()
-                .map(|(s, n)| (s.as_str(), n.as_str()))
-                .collect();
             let old_state = fs::read(state_path(&root)).unwrap();
-            assert!(migrate_with(&root, &refs, true).is_err());
+            assert!(migrate_with(&root, PREVIOUS_REPLACEMENTS, true).is_err());
             assert_eq!(fs::read(state_path(&root)).unwrap(), old_state);
-            migrate_with(&root, &refs, false).unwrap();
+            migrate_with(&root, PREVIOUS_REPLACEMENTS, false).unwrap();
             let migrated = load_state(&root).unwrap().unwrap();
             assert_eq!(migrated.revision, REVISION);
             assert_eq!(migrated.backup_id, backup_id);
