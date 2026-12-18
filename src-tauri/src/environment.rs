@@ -5,12 +5,12 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
-const REVISION: &str = "1103-201103-v7";
+const REVISION: &str = "1103-201103-v8";
 /// Older installed revisions this build upgrades in place.
-const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2", "1103-201103-v3"];
-/// v1/v2/v3 -> v7 replaces reviewed historical databases with the v7 assets.
+const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2", "1103-201103-v3", "1103-201103-v4", "1103-201103-v5", "1103-201103-v6", "1103-201103-v7"];
+/// Upgrade only known, unmodified database and dictionary bytes.
 /// v1 and v2 share en-US/ja-JP/ko-KR bytes and differ only in zh-CN.
-/// strings.conf and lflist.conf remain byte-identical across these revisions.
+/// v8 also updates KoishiPro locale dictionaries.
 const PREVIOUS_REPLACEMENTS: &[(&str, &str)] = &[
     (
         "74d86a08815739ae2f5be0a0cd0a208f748129409e462fbdfc93a9f7704b749f",
@@ -47,6 +47,86 @@ const PREVIOUS_REPLACEMENTS: &[(&str, &str)] = &[
     (
         "28fd0cc6f7c3d811cd2ebdf06fcb09e111898bbd5df3cfd335778fae49a5e082",
         "ko-KR/cards.cdb",
+    ),
+    (
+        "dbe04ae2111503b3586fd07223b4f56f1e47419a40773a7a7c5ca82fd3ce6f7c",
+        "en-US/cards.cdb",
+    ),
+    (
+        "726f9467495e8ed271035d712f2584b6e981539690cbf4237f50229d9b0bc823",
+        "en-US/strings.conf",
+    ),
+    (
+        "5d3ee83941f2cbf2ff7cf3bc452be4210c5f0273af41a9a0f0a5bf2854bbf5d6",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "54718ad6eb701f2bbe1ec07fb0a52c09c4378a050a877857af555a1a1c77ef67",
+        "ja-JP/strings.conf",
+    ),
+    (
+        "a9b9d046a56c1e0f3fee1a17a4d59f26df378fab84f4e66d0268d0834d954a28",
+        "ko-KR/cards.cdb",
+    ),
+    (
+        "2e7f725d7a6ba9db978a70cb738559a47de6a6f8e7bad11cc33fc9e1bfa2cf44",
+        "ko-KR/strings.conf",
+    ),
+    (
+        "3b086ea654e2412e0b8a204a095372b8c7c8358e7fb3e7c5ecb135bb9be56d8a",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "f387fb5904f9e2c6977470f1240bf2ef68bf1d453b9cffa4b4f7711767a08191",
+        "zh-CN/strings.conf",
+    ),
+    (
+        "391486dc31dde9852a9f6baf3125ff534dd780f5b3598f458c19c292c2ff5d40",
+        "en-US/cards.cdb",
+    ),
+    (
+        "52459e1394f399b7e344ef64351a18a3cc4323466f8eeb47e6404611fc65d845",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "43189d29601a29c9deca37d8cdd7e20f055a89f84ab33fc06936dc42df570827",
+        "ko-KR/cards.cdb",
+    ),
+    (
+        "bb134201a3c0d00bf3877958e27209f304e46145171db3f6147da0fcd8a9618b",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "33522c40a160597e4d4d22bae642bef41b1e85e68c5502b9dd415e4d6f386ffd",
+        "en-US/cards.cdb",
+    ),
+    (
+        "8c508baabd25a0b668e5994c7f6df8bcf7fae232aad1f15331da17ccc142db46",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "60cd691a907a216b8115a22555a071d1fe79614f8d15815a12eff65cd7e53488",
+        "ko-KR/cards.cdb",
+    ),
+    (
+        "ce358393cf90618e461217edf27e866b04f000694b3a61c1b6edcef865ed4a0a",
+        "zh-CN/cards.cdb",
+    ),
+    (
+        "2792fef1da2eaec8a3afd96c14107f87ad301ffdfe1e6cfa155078018402ba07",
+        "en-US/cards.cdb",
+    ),
+    (
+        "4985f1bf6d1795cbab28295db862205b5cba3e7e69db0cb1d5873aa667139c1d",
+        "ja-JP/cards.cdb",
+    ),
+    (
+        "63f5ab8c53d88f1c5f7644588b2cb4e9903038fbeaa62792d6a8e6c73402c34c",
+        "ko-KR/cards.cdb",
+    ),
+    (
+        "b23ee33e0bba77e3d5d3d1d04e2b94b420c7609369784f88ce96b3be0426f438",
+        "zh-CN/cards.cdb",
     ),
 ];
 const LANGUAGES: [(&str, &str); 4] = [
@@ -243,7 +323,7 @@ fn asset(root: &Path, name: &str) -> Result<Vec<u8>, String> {
 fn verified_assets(root: &Path) -> Result<(), String> {
     let manifest: serde_json::Value = serde_json::from_slice(&asset(root, "manifest.json")?)
         .map_err(|error| format!("Invalid environment manifest: {error}"))?;
-    if manifest["revision"] != REVISION || manifest["cardCount"] != 5267 {
+    if manifest["revision"] != REVISION || manifest["cardCount"] != 5392 {
         return Err("Unexpected environment resource version".into());
     }
     let banlist = asset(root, "lflist.conf")?;
@@ -642,7 +722,7 @@ fn stage_expansion_databases(root: &Path, state: &mut InstallState) -> Result<()
     Ok(())
 }
 
-/// Upgrades an active v1/v2/v3 installation in place. Nothing is written unless every
+/// Upgrades an active legacy installation in place. Nothing is written unless every
 /// managed file still matches its record and the game is closed; a failed write
 /// falls back to the player's original files, like any other environment write.
 fn migrate(
@@ -1175,8 +1255,8 @@ mod tests {
     }
 
     #[test]
-    fn previous_table_targets_all_four_v1_v2_v3_databases_and_differs_from_v7() {
-        assert_eq!(PREVIOUS_REPLACEMENTS.len(), 9);
+    fn previous_table_targets_all_four_legacy_resources_and_differs_from_v8() {
+        assert_eq!(PREVIOUS_REPLACEMENTS.len(), 29);
         let root = fixture(false);
         for (old_sha, name) in PREVIOUS_REPLACEMENTS {
             assert_ne!(hash(&asset(&root, name).unwrap()), *old_sha, "{name}");
@@ -1320,7 +1400,7 @@ mod tests {
     }
 
     #[test]
-    fn published_v3_ygopro_and_koishi_migrate_to_v7_and_keep_original_backups() {
+    fn published_v3_ygopro_and_koishi_migrate_to_v8_and_keep_original_backups() {
         for koishi in [false, true] {
             let root = fixture(koishi);
             install(&root).unwrap();

@@ -1,0 +1,78 @@
+{
+  "environment": "1103-706",
+  "revision": "1103-201103-v8",
+  "poolCutoff": "2011-08-31",
+  "banlist": "2011.3.1",
+  "banlistProtocolHash": "0x73ec4051",
+  "cardCount": 5392,
+  "source": {
+    "zh-CN": "fd5931455abab8cdf38febc00f2ef4296de4bb69f0b9bb702f5ff37412fddc83",
+    "en-US": "da653c64b3eb344db42ae5a72127da4ae390ace20bdb256271576cf164c54ea8",
+    "ja-JP": "64b7c595d3ab765d89d85bfd1c6a3d55c7ecfda568ebcf647689a56728e7f90c",
+    "ko-KR": "c68e4052a79fcd539aec6eb7eda9824e019f6818242bf8b163a85072d2331074"
+  },
+  "errataOverridesSha256": "93323962f97e2657bfbf423ec1778bdf263d8acb9e1f029f814e452932f072f8",
+  "locales": {
+    "zh-CN": {
+      "cards": "./zh-CN/cards.cdb",
+      "cardsSha256": "11b9df8a0830ac75211b17fb63b80d3039eeac66dc65b055f531bab863a0adc7",
+      "cardsBytes": 1695744,
+      "strings": "./zh-CN/strings.conf",
+      "stringsSha256": "85596d3a71796227bed56b668728897610cc22a948c9884852ff0f94154100ae",
+      "recoveredAlternativeArtTextCount": 0,
+      "removedSearchSuffixCount": 5267,
+      "correctedBulletCount": 0,
+      "correctedTextCount": 1,
+      "errataDualTextCardCount": 281,
+      "singleTextCorrectionCount": 21,
+      "effectHintFieldCount": 49
+    },
+    "en-US": {
+      "cards": "./en-US/cards.cdb",
+      "cardsSha256": "1d7592ed53ceb024a87447f88862138a8f18db8ef66c3769f6cf4ce7db37e46d",
+      "cardsBytes": 1703936,
+      "strings": "./en-US/strings.conf",
+      "stringsSha256": "f3ff37e4fe22d42c2dcf6d6a8918b36bc1eb10cf8a4a1968941f15cba021f943",
+      "recoveredAlternativeArtTextCount": 27,
+      "removedSearchSuffixCount": 5267,
+      "correctedBulletCount": 13,
+      "correctedTextCount": 0,
+      "errataDualTextCardCount": 281,
+      "singleTextCorrectionCount": 20,
+      "effectHintFieldCount": 70
+    },
+    "ja-JP": {
+      "cards": "./ja-JP/cards.cdb",
+      "cardsSha256": "b69cf96130069c943f877b4e5ac02aec6e48c3e438249adfe4af012b5fbd15fd",
+      "cardsBytes": 2424832,
+      "strings": "./ja-JP/strings.conf",
+      "stringsSha256": "6da5a083f97b567ba3022d46be59ae128ebf4275ccb405b6dd7631c8dbe9c668",
+      "recoveredAlternativeArtTextCount": 0,
+      "removedSearchSuffixCount": 0,
+      "correctedBulletCount": 0,
+      "correctedTextCount": 0,
+      "errataDualTextCardCount": 281,
+      "singleTextCorrectionCount": 21,
+      "effectHintFieldCount": 53
+    },
+    "ko-KR": {
+      "cards": "./ko-KR/cards.cdb",
+      "cardsSha256": "2b5b8d120e8837941e21f09540d6d9b7494ea30b40aec11734b6f6e3a9d5db00",
+      "cardsBytes": 2179072,
+      "strings": "./ko-KR/strings.conf",
+      "stringsSha256": "92bef52fd848f4937bda52e06937a89e7316297f43d4d9b710de291d6e3f1584",
+      "recoveredAlternativeArtTextCount": 0,
+      "removedSearchSuffixCount": 0,
+      "correctedBulletCount": 0,
+      "correctedTextCount": 0,
+      "errataDualTextCardCount": 281,
+      "singleTextCorrectionCount": 20,
+      "effectHintFieldCount": 49
+    }
+  },
+  "banlistSha256": "ea375c0874c8674aac515e6020aa7db85b372608eebeb15e6896fc108143a1cc",
+  "baselineRevision": "1103-201103-v7",
+  "addedArtCount": 125,
+  "categoryChanges": 69,
+  "setcodeChanges": 18
+}
