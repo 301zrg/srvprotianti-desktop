@@ -20,7 +20,7 @@
 
 放在 YGOPro 或 KoishiPro 根目录的 Windows 桌面客户端。独立签名页面更新自 v0.2.0 起提供，正式版本见 [Releases](https://github.com/301zrg/srvprotianti-desktop/releases)。需求与验收范围见 [DESIGN.md](DESIGN.md)。
 
-2026-12-18 核验：当前 `main`（`453876d`）对应正式程序 [v0.2.9](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.9)（随包 `1103-201103-v7` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用；发布成功不表示两种游戏的全部真实操作已经验收。
+2026-12-18 核验：当前 `main`（`453876d`）对应正式程序 [v0.2.9](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.9)（随包 `1103-201103-v8` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用；发布成功不表示两种游戏的全部真实操作已经验收。
 
 维护者从 [当前实现架构](docs/ARCHITECTURE.md) 查看模块、调用流程、文件归属和构建发布关系；该文档区分已实现行为、设计目标与尚待游戏实测的项目。
 每次改动按 [架构维护规范](docs/ARCHITECTURE.md#9-架构影响与图文同步) 判断影响；关系变化时同步对应图和说明，现有图文准确且已覆盖时保留。
@@ -62,7 +62,7 @@ npm run build
 npm run package:portable
 ~~~
 
-上述命令构建无安装器的 exe，再把 exe、默认配置、四语资源和第三方许可放入 release-portable。将其内容复制到游戏根目录使用。可选 npm run build:installer 生成 NSIS 安装器；安装位置必须选择目标游戏根目录，使用环境资源时还须另行复制 `release-portable/srvprotianti-desktop-data/resources/` 到游戏根目录的 `srvprotianti-desktop-data/resources/`。安装器本身未打包这批资源。
+上述命令构建无安装器的 exe，再把 exe、默认配置、四语资源和第三方许可放入 release-portable。将其内容复制到游戏根目录使用。
 
 Windows CI 每次构建提供用于检查的 ZIP 和版本清单 artifact。维护者确认版本后推送与 package.json、tauri.conf.json、Cargo.toml 一致的 `v<版本>` 标签（或既有显式 `release/v<版本>` 分支），CI 才会创建草稿 GitHub Release，上传固定名称 `srvprotianti-desktop-windows-x64.zip` 与 `desktop-update.json`，核对来源标签、附件大小与 SHA-256 后公开并设置 latest。已有 Release 或不明确的发布结果停止待复核，不自动覆盖/重放。介绍页的“最新 Windows ZIP”链接保持可用；检查后的下载使用对应版本标签。解压 ZIP 时将内容直接放进 YGOPro／KoishiPro 根目录，保留 `srvprotianti-desktop-data` 文件夹。
 
@@ -72,11 +72,11 @@ Windows CI 每次构建提供用于检查的 ZIP 和版本清单 artifact。维�
 
 v0.2.6 起，旧安装记录无法证明某份备份来源时，会逐文件要求选择“移除覆盖并跟随目标规则”或“恢复我的原文件”；取消则不应用本次更新，备份始终保留。仅凭原文件与首次安装版本不同，不能认定它是玩家自己的文件。设置页和录像切换共用该流程；需要配套页面 1.0.9，旧页面遇到待确认备份会停止并报错，不会继续启动录像。这里只管理 706 覆盖层，不按录像自动替换 Core、卡库、基础脚本或禁卡表。
 
-“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5267 张卡池和 2011.3.1 禁卡表，安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 则备份并替换根目录 `cards.cdb`。两者都会把禁卡表放进 `expansions/lflist.conf` 开头，设置 `system_user.conf` 的禁卡表选项，并暂存 `expansions` 根层的额外 CDB。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
+“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5392 张卡池和 2011.3.1 禁卡表，安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 则备份并替换根目录 `cards.cdb`。两者都会把禁卡表放进 `expansions/lflist.conf` 开头，设置 `system_user.conf` 的禁卡表选项，并暂存 `expansions` 根层的额外 CDB。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
 
-原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v7/manifest.json`。
+原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v8/manifest.json`。
 
-自 v0.2.9 起随包资源为 1103-201103-v7，四语仍为 5267 个原始 ID，勘误前后文本对照增加至 276 个 ID（含异画）。v1、v2 或 v3 已安装环境在下次从助手启动游戏（或点击“安装／更新 1103 环境”）时就地迁移四语卡库，禁限表和 strings.conf 不变。托管文件被手动修改或游戏仍在运行时不会迁移；原始文件备份保持不变。要退回旧版，须先在新版中恢复原环境。
+自 v0.2.10 起随包资源为 1103-201103-v8，四语为 5392 个原始 ID（含 125 张新增异画），勘误前后文本对照增加至 281 个 ID，并同步更新四语 strings.conf 系列名。v1–v7 已安装环境在下次从助手启动游戏（或点击“安装／更新 1103 环境”）时就地迁移四语卡库与字典，禁限表不变。托管文件被手动修改或游戏仍在运行时不会迁移；原始文件备份保持不变。要退回旧版，须先在新版中恢复原环境。
 
 ## 页面来源与许可
 
