@@ -1482,6 +1482,125 @@ mod tests {
     }
 
     #[test]
+    fn v7_ygopro_and_koishi_migrate_databases_and_strings_to_v8_and_keep_backups() {
+        let v7_entries: [(&str, &str); 8] = [
+            (
+                "dbe04ae2111503b3586fd07223b4f56f1e47419a40773a7a7c5ca82fd3ce6f7c",
+                "en-US/cards.cdb",
+            ),
+            (
+                "726f9467495e8ed271035d712f2584b6e981539690cbf4237f50229d9b0bc823",
+                "en-US/strings.conf",
+            ),
+            (
+                "5d3ee83941f2cbf2ff7cf3bc452be4210c5f0273af41a9a0f0a5bf2854bbf5d6",
+                "ja-JP/cards.cdb",
+            ),
+            (
+                "54718ad6eb701f2bbe1ec07fb0a52c09c4378a050a877857af555a1a1c77ef67",
+                "ja-JP/strings.conf",
+            ),
+            (
+                "a9b9d046a56c1e0f3fee1a17a4d59f26df378fab84f4e66d0268d0834d954a28",
+                "ko-KR/cards.cdb",
+            ),
+            (
+                "2e7f725d7a6ba9db978a70cb738559a47de6a6f8e7bad11cc33fc9e1bfa2cf44",
+                "ko-KR/strings.conf",
+            ),
+            (
+                "3b086ea654e2412e0b8a204a095372b8c7c8358e7fb3e7c5ecb135bb9be56d8a",
+                "zh-CN/cards.cdb",
+            ),
+            (
+                "f387fb5904f9e2c6977470f1240bf2ef68bf1d453b9cffa4b4f7711767a08191",
+                "zh-CN/strings.conf",
+            ),
+        ];
+        for (old_sha, name) in v7_entries {
+            assert!(
+                PREVIOUS_REPLACEMENTS
+                    .iter()
+                    .any(|(sha, target)| *sha == old_sha && *target == name),
+                "missing v7 replacement entry for {name}"
+            );
+        }
+        for koishi in [false, true] {
+            let root = fixture(koishi);
+            install(&root).unwrap();
+            let mut state = load_state(&root).unwrap().unwrap();
+            let backup_id = state.backup_id.clone();
+            let mut table: Vec<(String, String)> = Vec::new();
+            for (_, locale) in LANGUAGES {
+                for file in ["cards.cdb", "strings.conf"] {
+                    let asset_name = format!("{locale}/{file}");
+                    let relative = if koishi {
+                        format!("locales/1103_{locale}/{file}")
+                    } else if locale == "zh-CN" {
+                        file.to_string()
+                    } else {
+                        continue;
+                    };
+                    let old_bytes = format!("simulated v7 {locale}/{file}").into_bytes();
+                    let old_sha = hash(&old_bytes);
+                    let entry = state
+                        .entries
+                        .iter_mut()
+                        .find(|entry| entry.path == relative)
+                        .unwrap();
+                    fs::write(root.join(&relative), &old_bytes).unwrap();
+                    entry.managed_sha256 = Some(old_sha.clone());
+                    table.push((old_sha, asset_name));
+                }
+            }
+            state.revision = "1103-201103-v7".into();
+            save_state(&root, &state).unwrap();
+            let refs: Vec<(&str, &str)> = table
+                .iter()
+                .map(|(s, n)| (s.as_str(), n.as_str()))
+                .collect();
+            let old_state = fs::read(state_path(&root)).unwrap();
+            assert!(migrate_with(&root, &refs, true).is_err());
+            assert_eq!(fs::read(state_path(&root)).unwrap(), old_state);
+            migrate_with(&root, &refs, false).unwrap();
+            let migrated = load_state(&root).unwrap().unwrap();
+            assert_eq!(migrated.revision, REVISION);
+            assert_eq!(migrated.backup_id, backup_id);
+            assert_eq!(migrated.phase, "active");
+            for (_, locale) in LANGUAGES {
+                for file in ["cards.cdb", "strings.conf"] {
+                    let relative = if koishi {
+                        format!("locales/1103_{locale}/{file}")
+                    } else if locale == "zh-CN" {
+                        file.to_string()
+                    } else {
+                        continue;
+                    };
+                    assert_eq!(
+                        fs::read(root.join(relative)).unwrap(),
+                        asset(&root, &format!("{locale}/{file}")).unwrap()
+                    );
+                }
+            }
+            restore(&root).unwrap();
+            assert_eq!(
+                fs::read(root.join("cards.cdb")).unwrap(),
+                b"original root database"
+            );
+            if koishi {
+                for (_, locale) in LANGUAGES {
+                    assert!(!root.join(format!("locales/1103_{locale}")).exists());
+                    assert_eq!(
+                        fs::read(root.join(format!("locales/{locale}/cards.cdb"))).unwrap(),
+                        b"base database"
+                    );
+                }
+            }
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
     fn edited_v1_file_or_running_game_blocks_migration_without_writing() {
         for edited in [true, false] {
             let root = fixture(false);
