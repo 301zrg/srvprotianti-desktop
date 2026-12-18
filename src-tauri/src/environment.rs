@@ -7,7 +7,15 @@ use uuid::Uuid;
 
 const REVISION: &str = "1103-201103-v8";
 /// Older installed revisions this build upgrades in place.
-const PREVIOUS_REVISIONS: &[&str] = &["1103-201103-v1", "1103-201103-v2", "1103-201103-v3", "1103-201103-v4", "1103-201103-v5", "1103-201103-v6", "1103-201103-v7"];
+const PREVIOUS_REVISIONS: &[&str] = &[
+    "1103-201103-v1",
+    "1103-201103-v2",
+    "1103-201103-v3",
+    "1103-201103-v4",
+    "1103-201103-v5",
+    "1103-201103-v6",
+    "1103-201103-v7",
+];
 /// Upgrade only known, unmodified database and dictionary bytes.
 /// v1 and v2 share en-US/ja-JP/ko-KR bytes and differ only in zh-CN.
 /// v8 also updates KoishiPro locale dictionaries.
