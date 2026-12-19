@@ -230,9 +230,7 @@ fn mdpro3_ypk_missing(root: &Path, state: &InstallState) -> Result<bool, String>
 pub fn detected_client_kind(root: &Path) -> ClientKind {
     if let Ok(config) = settings::load(root) {
         if let Ok(executable) = game::executable(root, &config) {
-            if let Ok(kind) = client::detect_client_with_executable(root, &executable) {
-                return kind;
-            }
+            return client::detect_client_with_executable(root, &executable);
         }
     }
     client::detect_client(root)
