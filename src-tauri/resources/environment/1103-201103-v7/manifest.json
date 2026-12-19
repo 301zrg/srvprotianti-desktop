@@ -70,5 +70,6 @@
       "effectHintFieldCount": 48
     }
   },
-  "banlistSha256": "ea375c0874c8674aac515e6020aa7db85b372608eebeb15e6896fc108143a1cc"
+  "banlistSha256": "ea375c0874c8674aac515e6020aa7db85b372608eebeb15e6896fc108143a1cc",
+  "whitelistBanlistSha256": "95d152cfd1de24d552bb0808d0e0816cd5804e02ecd88b05ee6c1a8ddc805cae"
 }

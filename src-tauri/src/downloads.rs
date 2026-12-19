@@ -1,4 +1,4 @@
-use crate::{api, game, scripts, settings};
+use crate::{api, client, game, scripts, settings};
 use base64::Engine;
 use reqwest::blocking::Client;
 use serde::Serialize;
@@ -169,7 +169,12 @@ fn choose_name(
 }
 
 fn allowed_directory(root: &Path, kind: &str) -> Result<PathBuf, String> {
-    let directory = root.join(if kind == "deck" { "deck" } else { "replay" });
+    let profile = client::profile_for(root);
+    let directory = root.join(if kind == "deck" {
+        profile.deck_dir
+    } else {
+        profile.replay_dir
+    });
     fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     let metadata = fs::symlink_metadata(&directory).map_err(|error| error.to_string())?;
     if settings::is_link_or_reparse(&metadata) || !metadata.is_dir() {
@@ -310,5 +315,47 @@ mod tests {
         assert!(check_deck(b"#main\nnot-a-card\n#extra\n!side\n").is_err());
         assert!(check_replay(b"YRP").is_err());
         assert!(check_replay(b"yrp2\0\0\0\0\0\0\0\0\0\0\0\0").is_ok());
+    }
+
+    #[test]
+    fn allowed_directory_uses_client_profile_for_mdpro3_and_vanilla() {
+        let vanilla =
+            std::env::temp_dir().join(format!("srvpro-dl-vanilla-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&vanilla).unwrap();
+        assert_eq!(
+            allowed_directory(&vanilla, "deck")
+                .unwrap()
+                .file_name()
+                .and_then(|n| n.to_str()),
+            Some("deck")
+        );
+        assert_eq!(
+            allowed_directory(&vanilla, "replay")
+                .unwrap()
+                .file_name()
+                .and_then(|n| n.to_str()),
+            Some("replay")
+        );
+        let _ = fs::remove_dir_all(&vanilla);
+
+        let mdpro3 =
+            std::env::temp_dir().join(format!("srvpro-dl-mdpro3-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&mdpro3).unwrap();
+        fs::write(mdpro3.join("MDPro3.exe"), b"mdpro3").unwrap();
+        assert_eq!(
+            allowed_directory(&mdpro3, "deck")
+                .unwrap()
+                .file_name()
+                .and_then(|n| n.to_str()),
+            Some("Deck")
+        );
+        assert_eq!(
+            allowed_directory(&mdpro3, "replay")
+                .unwrap()
+                .file_name()
+                .and_then(|n| n.to_str()),
+            Some("Replay")
+        );
+        let _ = fs::remove_dir_all(&mdpro3);
     }
 }

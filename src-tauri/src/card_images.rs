@@ -1,6 +1,11 @@
+use crate::client;
 use base64::Engine;
 use serde::Serialize;
-use std::{fs, io::Read, path::Path};
+use std::{
+    fs,
+    io::Read,
+    path::{Component, Path, PathBuf},
+};
 
 const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
 const TOTAL_LIMIT: usize = 4 * 1024 * 1024;
@@ -26,34 +31,47 @@ fn pin_directory(path: &Path) -> Option<fs::File> {
     (metadata.is_dir() && !crate::settings::is_link_or_reparse(&metadata)).then_some(file)
 }
 
-pub fn read(root: &Path, card_id: u32) -> Vec<CardImage> {
-    if card_id == 0 {
-        return Vec::new();
-    }
-    let Ok(root) = root.canonicalize() else {
-        return Vec::new();
-    };
+struct ResolvedDirectory {
+    path: PathBuf,
     #[cfg(windows)]
-    let Some(_root_guard) = pin_directory(&root) else {
-        return Vec::new();
-    };
-    let directory = root.join("pics");
+    _guards: Vec<fs::File>,
+}
+
+fn resolve_image_directory(root: &Path, relative: &str) -> Option<ResolvedDirectory> {
+    let mut current = root.to_path_buf();
+    let mut expected_parent = root.to_path_buf();
     #[cfg(windows)]
-    let Some(_directory_guard) = pin_directory(&directory) else {
-        return Vec::new();
-    };
-    let Ok(metadata) = fs::symlink_metadata(&directory) else {
-        return Vec::new();
-    };
-    if !metadata.is_dir() || crate::settings::is_link_or_reparse(&metadata) {
-        return Vec::new();
+    let mut guards = Vec::new();
+
+    for component in Path::new(relative).components() {
+        let Component::Normal(segment) = component else {
+            return None;
+        };
+        current.push(segment);
+        #[cfg(windows)]
+        {
+            guards.push(pin_directory(&current)?);
+        }
+        let metadata = fs::symlink_metadata(&current).ok()?;
+        if !metadata.is_dir() || crate::settings::is_link_or_reparse(&metadata) {
+            return None;
+        }
+        let canonical = current.canonicalize().ok()?;
+        if canonical.parent() != Some(expected_parent.as_path()) {
+            return None;
+        }
+        expected_parent = canonical;
+        current = expected_parent.clone();
     }
-    let Ok(directory) = directory.canonicalize() else {
-        return Vec::new();
-    };
-    if directory.parent() != Some(root.as_path()) {
-        return Vec::new();
-    }
+
+    Some(ResolvedDirectory {
+        path: expected_parent,
+        #[cfg(windows)]
+        _guards: guards,
+    })
+}
+
+fn read_from_directory(directory: &Path, card_id: u32) -> Vec<CardImage> {
     let mut images = Vec::new();
     let mut total = 0;
     for (extension, content_type) in [
@@ -76,7 +94,7 @@ pub fn read(root: &Path, card_id: u32) -> Vec<CardImage> {
         let Ok(canonical) = path.canonicalize() else {
             continue;
         };
-        if canonical.parent() != Some(directory.as_path()) {
+        if canonical.parent() != Some(directory) {
             continue;
         }
         let mut options = fs::OpenOptions::new();
@@ -110,6 +128,30 @@ pub fn read(root: &Path, card_id: u32) -> Vec<CardImage> {
         });
     }
     images
+}
+
+pub fn read(root: &Path, card_id: u32) -> Vec<CardImage> {
+    if card_id == 0 {
+        return Vec::new();
+    }
+    let Ok(root) = root.canonicalize() else {
+        return Vec::new();
+    };
+    #[cfg(windows)]
+    let Some(_root_guard) = pin_directory(&root) else {
+        return Vec::new();
+    };
+    let profile = client::profile_for(&root);
+    for relative in profile.card_image_dirs {
+        let Some(directory) = resolve_image_directory(&root, relative) else {
+            continue;
+        };
+        let images = read_from_directory(&directory.path, card_id);
+        if !images.is_empty() {
+            return images;
+        }
+    }
+    Vec::new()
 }
 
 #[cfg(test)]
@@ -220,5 +262,63 @@ mod tests {
             String::from_utf8_lossy(&status.stderr)
         );
         assert!(read(&fixture.0, 123).is_empty());
+    }
+
+    #[test]
+    fn reads_ygopro2_picture_card_and_falls_back_to_expansions_pics() {
+        let fixture = Fixture::new();
+        fs::write(fixture.0.join("YGOPro2.exe"), b"ygopro2").unwrap();
+        fs::create_dir_all(fixture.0.join("picture/card")).unwrap();
+        fs::create_dir_all(fixture.0.join("expansions/pics")).unwrap();
+        fs::write(fixture.0.join("picture/card/1001.jpg"), b"ygopro2-art").unwrap();
+        fs::write(fixture.0.join("pics/1001.jpg"), b"fallback-art").unwrap();
+        fs::write(fixture.0.join("expansions/pics/1002.png"), b"exp-art").unwrap();
+
+        let primary = read(&fixture.0, 1001);
+        assert_eq!(primary.len(), 1);
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&primary[0].body_base64)
+                .unwrap(),
+            b"ygopro2-art"
+        );
+
+        let fallback = read(&fixture.0, 1002);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].content_type, "image/png");
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&fallback[0].body_base64)
+                .unwrap(),
+            b"exp-art"
+        );
+    }
+
+    #[test]
+    fn reads_mdpro3_picture_art_and_falls_back_to_pics() {
+        let fixture = Fixture::new();
+        fs::write(fixture.0.join("MDPro3.exe"), b"mdpro3").unwrap();
+        fs::create_dir_all(fixture.0.join("Picture/Art")).unwrap();
+        fs::write(fixture.0.join("Picture/Art/2001.jpg"), b"mdpro3-art").unwrap();
+        fs::write(fixture.0.join("pics/2002.webp"), b"legacy-art").unwrap();
+
+        let primary = read(&fixture.0, 2001);
+        assert_eq!(primary.len(), 1);
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&primary[0].body_base64)
+                .unwrap(),
+            b"mdpro3-art"
+        );
+
+        let fallback = read(&fixture.0, 2002);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].content_type, "image/webp");
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&fallback[0].body_base64)
+                .unwrap(),
+            b"legacy-art"
+        );
     }
 }

@@ -35,6 +35,7 @@
     <label><span data-i18n="gamePort">游戏服务器端口</span><input id="gamePort" type="number" min="1" max="65535" step="1"></label>
     <label><span data-i18n="apiBaseUrl">网页/API 地址</span><input id="apiBaseUrl" type="url" spellcheck="false"></label>
     <label><span data-i18n="executable">游戏程序文件名（位于同目录）</span><input id="executable" spellcheck="false"></label>
+    <p id="detectedClient" class="status" hidden></p>
     <button id="save" type="button" data-i18n="save">保存设置</button>
     <button id="reset" type="button" data-i18n="reset">恢复默认设置</button>
     <p id="configStatus" class="status" role="status"></p>
@@ -42,6 +43,7 @@
   <section class="settings-card" id="environment">
     <h2 id="environmentTitle">1103 环境资源</h2>
     <p id="environmentHelp">将随程序提供的四语卡池和 2011.3.1 禁卡表安装到当前游戏。请先退出游戏；原文件会备份，可一键恢复。</p>
+    <p id="environmentClientNote"></p>
     <p id="environmentVersion" class="status"></p>
     <button id="installEnvironment" type="button">安装／更新 1103 环境</button>
     <button id="restoreEnvironment" type="button">恢复原环境</button>
@@ -152,10 +154,10 @@ const I18N = {
   }
 };
 const environmentText = {
-  zh: { title: '1103 环境资源', help: '将随程序提供的四语卡池和 2011.3.1 禁卡表安装到当前游戏。请先退出游戏；原文件会备份，可一键恢复。语言切换和服务器地址将在下次启动游戏时同步。', install: '安装／更新 1103 环境', restore: '恢复原环境', absent: '尚未安装 1103 环境', installed: '已安装', recovery: '操作未完成，请先点击恢复原环境', installing: '正在安装环境…', restoring: '正在恢复环境…', installedDone: '1103 环境已安装。', restoredDone: '原环境已恢复。', failed: '操作失败：' },
-  ja: { title: '1103 環境リソース', help: '同梱の4言語カードデータと2011.3.1禁止・制限リストをゲームに適用します。先にゲームを終了してください。元のファイルはバックアップされ、復元できます。言語とサーバー設定は次回のゲーム起動時に同期されます。', install: '1103環境を導入／更新', restore: '元の環境に戻す', absent: '1103環境は未導入です', installed: '導入済み', recovery: '操作が未完了です。元の環境に戻してください', installing: '環境を導入中…', restoring: '環境を復元中…', installedDone: '1103環境を導入しました。', restoredDone: '元の環境に戻しました。', failed: '操作に失敗しました：' },
-  en: { title: '1103 environment resources', help: 'Install the bundled four-language card pool and March 2011 banlist into this game. Close the game first. Original files are backed up and can be restored. Language and server changes sync at the next game launch.', install: 'Install/update 1103 environment', restore: 'Restore original environment', absent: '1103 environment is not installed', installed: 'Installed', recovery: 'An operation was interrupted. Restore the original environment first.', installing: 'Installing environment…', restoring: 'Restoring environment…', installedDone: '1103 environment installed.', restoredDone: 'Original environment restored.', failed: 'Operation failed: ' },
-  ko: { title: '1103 환경 리소스', help: '포함된 4개 언어 카드 풀과 2011.3.1 금제 목록을 게임에 설치합니다. 먼저 게임을 종료하세요. 원본 파일은 백업되며 복원할 수 있습니다. 언어 및 서버 변경은 다음 게임 실행 때 동기화됩니다.', install: '1103 환경 설치/업데이트', restore: '원래 환경 복원', absent: '1103 환경이 설치되지 않았습니다', installed: '설치됨', recovery: '작업이 중단되었습니다. 먼저 원래 환경을 복원하세요', installing: '환경 설치 중…', restoring: '환경 복원 중…', installedDone: '1103 환경을 설치했습니다.', restoredDone: '원래 환경을 복원했습니다.', failed: '작업 실패: ' }
+  zh: { title: '1103 环境资源', help: '将随程序提供的四语卡池和 2011.3.1 禁卡表安装到当前游戏。请先退出游戏；原文件会备份，可一键恢复。语言切换和服务器地址将在下次启动游戏时同步。', install: '安装／更新 1103 环境', restore: '恢复原环境', absent: '尚未安装 1103 环境', installed: '已安装', recovery: '操作未完成，请先点击恢复原环境', installing: '正在安装环境…', restoring: '正在恢复环境…', installedDone: '1103 环境已安装。', restoredDone: '原环境已恢复。', failed: '操作失败：', detectedClient: '当前识别客户端：', updateNotice: '使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。', mdpro3Note: 'MDPro3 使用白名单禁卡表扩展包（Expansions/srvpro-1103-*.ypk）与根目录散装 script/ 脚本；使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。', clients: { vanilla: '原版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
+  ja: { title: '1103 環境リソース', help: '同梱の4言語カードデータと2011.3.1禁止・制限リストをゲームに適用します。先にゲームを終了してください。元のファイルはバックアップされ、復元できます。言語とサーバー設定は次回のゲーム起動時に同期されます。', install: '1103環境を導入／更新', restore: '元の環境に戻す', absent: '1103環境は未導入です', installed: '導入済み', recovery: '操作が未完了です。元の環境に戻してください', installing: '環境を導入中…', restoring: '環境を復元中…', installedDone: '1103環境を導入しました。', restoredDone: '元の環境に戻しました。', failed: '操作に失敗しました：', detectedClient: '検出されたクライアント：', updateNotice: 'MyCard やクライアント内蔵の更新を実行する前に、ここで元の環境と旧裁定スクリプトを復元してください。', mdpro3Note: 'MDPro3 ではホワイトリスト版禁止・制限リスト入り拡張パック（Expansions/srvpro-1103-*.ypk）とルート直下の script/ スクリプトを使用します。MyCard やクライアント内蔵の更新を実行する前に、ここで元の環境と旧裁定スクリプトを復元してください。', clients: { vanilla: '通常版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
+  en: { title: '1103 environment resources', help: 'Install the bundled four-language card pool and March 2011 banlist into this game. Close the game first. Original files are backed up and can be restored. Language and server changes sync at the next game launch.', install: 'Install/update 1103 environment', restore: 'Restore original environment', absent: '1103 environment is not installed', installed: 'Installed', recovery: 'An operation was interrupted. Restore the original environment first.', installing: 'Installing environment…', restoring: 'Restoring environment…', installedDone: '1103 environment installed.', restoredDone: 'Original environment restored.', failed: 'Operation failed: ', detectedClient: 'Detected client: ', updateNotice: 'Before updating through MyCard or the client’s built-in updater, restore the original environment and old-ruling scripts here first.', mdpro3Note: 'MDPro3 uses a whitelist banlist expansion package (Expansions/srvpro-1103-*.ypk) and loose root script/ files. Before updating through MyCard or the client’s built-in updater, restore the original environment and old-ruling scripts here first.', clients: { vanilla: 'Vanilla YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
+  ko: { title: '1103 환경 리소스', help: '포함된 4개 언어 카드 풀과 2011.3.1 금제 목록을 게임에 설치합니다. 먼저 게임을 종료하세요. 원본 파일은 백업되며 복원할 수 있습니다. 언어 및 서버 변경은 다음 게임 실행 때 동기화됩니다.', install: '1103 환경 설치/업데이트', restore: '원래 환경 복원', absent: '1103 환경이 설치되지 않았습니다', installed: '설치됨', recovery: '작업이 중단되었습니다. 먼저 원래 환경을 복원하세요', installing: '환경 설치 중…', restoring: '환경 복원 중…', installedDone: '1103 환경을 설치했습니다.', restoredDone: '원래 환경을 복원했습니다.', failed: '작업 실패: ', detectedClient: '감지된 클라이언트: ', updateNotice: 'MyCard나 클라이언트 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 먼저 복원하세요.', mdpro3Note: 'MDPro3는 화이트리스트 금제 확장팩(Expansions/srvpro-1103-*.ypk)과 루트 script/ 파일을 사용합니다. MyCard나 클라이언트 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 먼저 복원하세요.', clients: { vanilla: '기본 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } }
 };
 const conflictMessages = {
   zh: { kept: '未更新：已保留本地脚本。', changed: '下载期间脚本文件发生变化，未覆盖。请检查后重新更新。' },
@@ -185,11 +187,31 @@ function t(key) { return SrvproWeb.t(I18N, key); }
 function conflictMessage(key) { return conflictMessages[SrvproWeb.getLanguage()][key]; }
 const desktop = window.SrvproDesktop;
 function e(key) { return (environmentText[SrvproWeb.getLanguage()] || environmentText.en)[key]; }
+let detectedClientKind = null;
+function clientLabel(kind) {
+  const labels = (environmentText[SrvproWeb.getLanguage()] || environmentText.en).clients || {};
+  const normalized = kind === 'ygopro' ? 'vanilla' : kind;
+  return normalized && labels[normalized] ? labels[normalized] : null;
+}
+function renderClientInfo() {
+  const label = clientLabel(detectedClientKind);
+  const badge = document.getElementById('detectedClient');
+  if (label) {
+    badge.textContent = e('detectedClient') + label;
+    badge.hidden = false;
+  } else {
+    badge.textContent = '';
+    badge.hidden = true;
+  }
+  document.getElementById('environmentClientNote').textContent =
+    detectedClientKind === 'mdpro3' ? e('mdpro3Note') : e('updateNotice');
+}
 function translateEnvironment() {
   document.getElementById('environmentTitle').textContent = e('title');
   document.getElementById('environmentHelp').textContent = e('help');
   document.getElementById('installEnvironment').textContent = e('install');
   document.getElementById('restoreEnvironment').textContent = e('restore');
+  renderClientInfo();
 }
 const configStatus = document.getElementById('configStatus');
 const scriptStatus = document.getElementById('scriptStatus');
@@ -260,8 +282,15 @@ document.getElementById('replayEnvironmentPrompt').onchange = async function () 
 };
 async function refreshEnvironment() {
   const state = await desktop.environmentState();
+  if (state.clientKind) {
+    detectedClientKind = state.clientKind;
+  } else if (typeof desktop.clientKind === 'function') {
+    detectedClientKind = await desktop.clientKind().catch(() => null);
+  }
+  renderClientInfo();
+  const displayKind = clientLabel(state.kind) || state.kind;
   document.getElementById('environmentVersion').textContent = state.needsRecovery ? e('recovery')
-    : state.installed ? e('installed') + ': ' + state.revision + ' (' + state.kind + ')' : e('absent');
+    : state.installed ? e('installed') + ': ' + state.revision + ' (' + displayKind + ')' : e('absent');
   document.getElementById('restoreEnvironment').disabled = busy || (!state.installed && !state.needsRecovery);
   document.getElementById('installEnvironment').disabled = busy || state.needsRecovery;
 }
@@ -317,12 +346,14 @@ document.getElementById('save').onclick = async function () {
     config.ui.language = SrvproWeb.getLanguage();
     fill(await desktop.saveSettings(config));
     setStatus(configStatus, t('saved'));
+    await refreshEnvironment().catch(() => {});
   } catch (error) { setStatus(configStatus, t('failed') + error, true); }
 };
 document.getElementById('reset').onclick = async function () {
   try {
     fill(await desktop.resetSettings());
     setStatus(configStatus, t('resetDone'));
+    await refreshEnvironment().catch(() => {});
   } catch (error) { setStatus(configStatus, t('failed') + error, true); }
 };
 document.getElementById('showName').onclick = function () {
@@ -351,6 +382,20 @@ document.getElementById('restoreEnvironment').onclick = () => runEnvironmentOper
 SrvproWeb.init({ translations: I18N, onLanguageChange: function () {
   document.getElementById('showName').textContent = t(document.getElementById('launchName').type === 'password' ? 'show' : 'hide');
   refreshState().catch(() => {});
+  translateEnvironment();
+  refreshEnvironment().catch(() => {});
+} });
+translateEnvironment();
+desktop.onScriptProgress(progress => {
+  if (busy) setStatus(scriptStatus, progress.message || (progress.done + '/' + progress.total));
+});
+load().then(() => {
+  if (new URLSearchParams(location.search).has('update')) runScriptOperation('update');
+});
+</script>
+</body>
+</html>
+catch(() => {});
   translateEnvironment();
   refreshEnvironment().catch(() => {});
 } });

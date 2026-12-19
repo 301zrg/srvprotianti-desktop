@@ -1,24 +1,23 @@
+use crate::client::{self, ClientKind};
 use crate::environment;
 use crate::settings::{self, Settings};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub fn executable(root: &Path, settings: &Settings) -> Result<PathBuf, String> {
-    let candidate = root.join(&settings.game.executable);
-    let root = root.canonicalize().map_err(|error| error.to_string())?;
-    let resolved = candidate
-        .canonicalize()
-        .map_err(|_| "Game executable was not found beside the desktop program")?;
-    if !resolved.starts_with(&root) || !resolved.is_file() {
-        return Err("Game executable is outside the game directory".into());
-    }
-    if resolved == std::env::current_exe().unwrap_or_default() {
-        return Err("The desktop program cannot launch itself as the game".into());
-    }
-    Ok(resolved)
+    client::resolve_executable(root, settings)
 }
 
 pub fn args(
+    settings: &Settings,
+    kind: &str,
+    room_name: Option<&str>,
+) -> Result<Vec<String>, String> {
+    args_for_client(ClientKind::VanillaYgoPro, settings, kind, room_name)
+}
+
+pub fn args_for_client(
+    client_kind: ClientKind,
     settings: &Settings,
     kind: &str,
     room_name: Option<&str>,
@@ -39,7 +38,11 @@ pub fn args(
                 settings.server.game_port.to_string(),
             ];
             if kind == "ladder" {
-                values.extend(["-w".into(), "TT".into(), "-k".into(), "-j".into()]);
+                if client_kind.profile().supports_cli_k {
+                    values.extend(["-w".into(), "TT".into(), "-k".into(), "-j".into()]);
+                } else {
+                    values.extend(["-w".into(), "TT".into(), "-j".into()]);
+                }
             } else if kind == "join" || kind == "watch" {
                 let room = room_name.ok_or("Missing room name")?;
                 if room.is_empty() || room.contains(['\0', '\n', '\r']) || room.len() > 160 {
@@ -59,7 +62,8 @@ pub fn launch(
     kind: &str,
     room_name: Option<&str>,
 ) -> Result<(), String> {
-    let arguments = args(settings, kind, room_name)?;
+    let client_kind = client::detect_client(root);
+    let arguments = args_for_client(client_kind, settings, kind, room_name)?;
     spawn(root, settings, &arguments)
 }
 
@@ -92,7 +96,12 @@ pub fn launch_saved(root: &Path, kind: &str, filename: &str) -> Result<(), Strin
     } else {
         return Err("Unknown saved file type".into());
     };
-    let directory = root.join(if kind == "deck" { "deck" } else { "replay" });
+    let profile = client::profile_for(root);
+    let directory = root.join(if kind == "deck" {
+        profile.deck_dir
+    } else {
+        profile.replay_dir
+    });
     let candidate = directory.join(filename);
     let resolved = candidate
         .canonicalize()
@@ -153,5 +162,74 @@ mod tests {
         assert_eq!(args(&config, "deck-editor", None).unwrap(), vec!["-d"]);
         assert_eq!(args(&config, "replay-list", None).unwrap(), vec!["-r"]);
         assert!(args(&config, "ladder", None).is_err());
+    }
+
+    #[test]
+    fn ygopro2_and_mdpro3_omit_k_for_ladder_but_keep_other_flags() {
+        let mut config = settings();
+        config.player.launch_name = "Duelist".into();
+        for kind in [ClientKind::YgoPro2, ClientKind::MdPro3] {
+            let ladder = args_for_client(kind, &config, "ladder", None).unwrap();
+            assert_eq!(
+                ladder,
+                vec![
+                    "-n",
+                    "Duelist",
+                    "-h",
+                    "121.4.34.71",
+                    "-p",
+                    "7911",
+                    "-w",
+                    "TT",
+                    "-j"
+                ]
+            );
+            assert!(!ladder.iter().any(|arg| arg == "-k"));
+            assert_eq!(
+                args_for_client(kind, &config, "watch", Some("M#1")).unwrap(),
+                vec![
+                    "-n",
+                    "Duelist",
+                    "-h",
+                    "121.4.34.71",
+                    "-p",
+                    "7911",
+                    "-w",
+                    "M#1",
+                    "-j"
+                ]
+            );
+            assert_eq!(
+                args_for_client(kind, &config, "deck-editor", None).unwrap(),
+                vec!["-d"]
+            );
+            assert_eq!(
+                args_for_client(kind, &config, "replay-list", None).unwrap(),
+                vec!["-r"]
+            );
+        }
+        let koishi_ladder =
+            args_for_client(ClientKind::KoishiPro, &config, "ladder", None).unwrap();
+        assert_eq!(&koishi_ladder[6..], &["-w", "TT", "-k", "-j"]);
+    }
+
+    #[test]
+    fn executable_auto_resolves_for_ygopro2_and_mdpro3() {
+        let config = settings();
+        for (exe_name, data_dir) in [
+            ("YGOPro2.exe", "YGOPro2_Data"),
+            ("MDPro3.exe", "MDPro3_Data"),
+        ] {
+            let root =
+                std::env::temp_dir().join(format!("srvpro-game-test-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(root.join(data_dir)).unwrap();
+            std::fs::write(root.join(exe_name), b"stub").unwrap();
+            let resolved = executable(&root, &config).unwrap();
+            assert_eq!(
+                resolved.file_name().and_then(|n| n.to_str()),
+                Some(exe_name)
+            );
+            let _ = std::fs::remove_dir_all(root);
+        }
     }
 }

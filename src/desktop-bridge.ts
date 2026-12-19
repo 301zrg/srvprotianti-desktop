@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 
 type Language = 'zh' | 'ja' | 'en' | 'ko';
+type ClientKind = 'vanilla' | 'koishipro' | 'ygopro2' | 'mdpro3';
 type Settings = {
   player: { launchName: string };
   server: { gameHost: string; gamePort: number; apiBaseUrl: string };
@@ -23,7 +24,7 @@ type ScriptState = {
 type RuleEnvironment = { id: string; effectiveFromUnix: number | null; specials: { commit: string; tree706: string } };
 type EnvironmentList = { master: string; environments: RuleEnvironment[] };
 type ScriptProgress = { done: number; total: number; message: string };
-type EnvironmentState = { installed: boolean; revision: string | null; kind: string | null; needsRecovery: boolean };
+type EnvironmentState = { installed: boolean; revision: string | null; kind: string | null; needsRecovery: boolean; clientKind?: ClientKind | null };
 type ApiResponse = { status: number; contentType: string; bodyBase64: string };
 type LocalCardImage = { contentType: string; bodyBase64: string };
 type SaveOutcome = { filename: string; savedPath: string; launchError: string | null; replayStart?: number | null; launched?: boolean };
@@ -49,6 +50,7 @@ type DesktopBridge = {
   /** null until 706-meta/versions.json exists on master. */
   scriptEnvironments(): Promise<EnvironmentList | null>;
   restoreScripts(): Promise<ScriptResult>;
+  clientKind?(): Promise<ClientKind | null>;
   environmentState(): Promise<EnvironmentState>;
   installEnvironment(): Promise<EnvironmentState>;
   restoreEnvironment(): Promise<EnvironmentState>;
@@ -851,6 +853,7 @@ window.SrvproDesktop = {
   updateScripts,
   scriptEnvironments: () => invoke('script_environments'),
   restoreScripts: () => invoke('restore_scripts'),
+  clientKind: () => tauriAvailable ? invoke<ClientKind>('client_kind').catch(() => null) : Promise.resolve(null),
   environmentState: () => invoke('environment_state'),
   installEnvironment: async () => {
     await pendingLanguageWrite;

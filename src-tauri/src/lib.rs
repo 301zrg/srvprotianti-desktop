@@ -1,5 +1,6 @@
 mod api;
 mod card_images;
+mod client;
 mod downloads;
 mod environment;
 mod game;
@@ -268,6 +269,11 @@ fn restore_scripts(state: State<'_, AppState>) -> Result<scripts::UpdateResult, 
 }
 
 #[tauri::command]
+fn client_kind(state: State<'_, AppState>) -> client::ClientKind {
+    environment::detected_client_kind(&state.root)
+}
+
+#[tauri::command]
 fn environment_state(state: State<'_, AppState>) -> Result<environment::StateView, String> {
     environment::state(&state.root)
 }
@@ -393,6 +399,7 @@ pub fn run() {
             update_scripts,
             script_environments,
             restore_scripts,
+            client_kind,
             environment_state,
             install_environment,
             restore_environment,

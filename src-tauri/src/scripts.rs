@@ -1,3 +1,4 @@
+use crate::client::{self, ClientKind, ScriptStrategy};
 use crate::game;
 use crate::settings::{self, atomic_write};
 use reqwest::blocking::Client;
@@ -7,7 +8,7 @@ use sha2::Sha256;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::{Cursor, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -20,7 +21,16 @@ const REPOSITORY: &str = "https://api.github.com/repos/301zrg/specials";
 const OFFICIAL_UTILITY_COMMIT: &str = "14745a5a3908861bba65d79cf9c542605c83d9cb";
 const OFFICIAL_UTILITY_BLOB: &str = "276a70dede210f13fec78bd3a1a59d218523a2c2";
 const OFFICIAL_UTILITY_BYTES: usize = 66473;
+const PERCY_SCRIPT_HARD_LIMIT: usize = 262_144;
+const PERCY_SCRIPT_SAFE_LIMIT: usize = 260_000;
 const MAX_FILES: usize = 4096;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScriptInstallMode {
+    MergedUtility,
+    DirectSpecial,
+    SplitBootScripts,
+}
 const MAX_FILE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 100 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 32 * 1024 * 1024;
@@ -130,10 +140,14 @@ struct ManagedFile {
     original_matches_install: Option<bool>,
 }
 
+fn is_synthetic_boot_script(path: &str) -> bool {
+    matches!(path, "utility.lua" | "procedure.lua" | "constant.lua")
+}
+
 /// An unmanaged local file that already equals the remote blob loses nothing when
-/// it is taken over, so it is not a conflict (utility.lua has no real blob id).
+/// it is taken over, so it is not a conflict (synthetic boot scripts have no real blob id).
 fn adoptable(path: &str, local: &[u8], remote_blob: &str) -> bool {
-    path != "utility.lua" && git_blob_sha(local) == remote_blob
+    !is_synthetic_boot_script(path) && git_blob_sha(local) == remote_blob
 }
 
 /// What a file removed from the 706 set becomes. The player's own original comes
@@ -268,23 +282,23 @@ fn transaction_path(root: &Path, id: &str) -> Result<PathBuf, String> {
     Ok(backup_root(root).join("transactions").join(id))
 }
 fn script_root(root: &Path) -> Result<PathBuf, String> {
-    let expansions = root.join("expansions");
-    let base = expansions.join("script");
-    fs::create_dir_all(&expansions).map_err(|error| error.to_string())?;
-    let expansion_metadata =
-        fs::symlink_metadata(&expansions).map_err(|error| error.to_string())?;
-    if settings::is_link_or_reparse(&expansion_metadata) || !expansion_metadata.is_dir() {
-        return Err("Expansion directory must not be a link".into());
-    }
-    fs::create_dir_all(&base).map_err(|error| error.to_string())?;
-    let script_metadata = fs::symlink_metadata(&base).map_err(|error| error.to_string())?;
-    if settings::is_link_or_reparse(&script_metadata) || !script_metadata.is_dir() {
-        return Err("Expansion script directory must not be a link".into());
+    let relative = client::profile_for(root).script_target_dir;
+    let mut current = root.to_path_buf();
+    for component in Path::new(relative).components() {
+        let Component::Normal(segment) = component else {
+            return Err("Invalid script target directory".into());
+        };
+        current.push(segment);
+        fs::create_dir_all(&current).map_err(|error| error.to_string())?;
+        let metadata = fs::symlink_metadata(&current).map_err(|error| error.to_string())?;
+        if settings::is_link_or_reparse(&metadata) || !metadata.is_dir() {
+            return Err("Script directory must not be a link".into());
+        }
     }
     let canonical_root = root.canonicalize().map_err(|error| error.to_string())?;
-    let canonical_base = base.canonicalize().map_err(|error| error.to_string())?;
+    let canonical_base = current.canonicalize().map_err(|error| error.to_string())?;
     if !canonical_base.starts_with(&canonical_root) || canonical_base == canonical_root {
-        return Err("Expansion script directory escapes the game root".into());
+        return Err("Script directory escapes the game root".into());
     }
     Ok(canonical_base)
 }
@@ -972,24 +986,19 @@ fn parse_archive(
 }
 
 fn has_koishi_marker(bytes: &[u8]) -> bool {
-    let marker: Vec<u8> = "KoishiPro"
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    bytes
-        .windows(marker.len())
-        .any(|window| window.eq_ignore_ascii_case(&marker))
-        || bytes
-            .windows(9)
-            .any(|window| window.eq_ignore_ascii_case(b"KoishiPro"))
+    client::has_koishi_marker(bytes)
 }
 
-pub(crate) fn is_koishipro(root: &Path) -> Result<bool, String> {
+fn detect_install_mode(root: &Path) -> Result<(ClientKind, ScriptInstallMode), String> {
     let config = settings::load(root)?;
     let executable = game::executable(root, &config)?;
-    let bytes = fs::read(&executable)
-        .map_err(|error| format!("Cannot inspect game executable: {error}"))?;
-    Ok(has_koishi_marker(&bytes))
+    let kind = client::detect_client_with_executable(root, &executable);
+    let mode = match kind.profile().script_strategy {
+        ScriptStrategy::MergedUtility => ScriptInstallMode::MergedUtility,
+        ScriptStrategy::DirectSpecial => ScriptInstallMode::DirectSpecial,
+        ScriptStrategy::SplitUtilityAndProcedure => ScriptInstallMode::SplitBootScripts,
+    };
+    Ok((kind, mode))
 }
 
 fn official_utility(client: &Client) -> Result<Vec<u8>, String> {
@@ -1014,6 +1023,566 @@ fn merged_utility(base: &[u8], special: &[u8]) -> Result<Vec<u8>, String> {
         return Err("Official utility.lua or special.lua has an unexpected structure".into());
     }
     Ok(format!("{header}{marker}\n-- 706 old-ruling compatibility for original YGOPro\n{special}\nAuxiliary.PreloadUds()\n\n{remainder}").into_bytes())
+}
+
+fn match_long_bracket_open(bytes: &[u8], pos: usize) -> Option<(usize, usize)> {
+    if bytes.get(pos) != Some(&b'[') {
+        return None;
+    }
+    let mut i = pos + 1;
+    while bytes.get(i) == Some(&b'=') {
+        i += 1;
+    }
+    if bytes.get(i) == Some(&b'[') {
+        Some((i - pos - 1, i + 1))
+    } else {
+        None
+    }
+}
+
+fn match_long_bracket_close(bytes: &[u8], pos: usize, eqs: usize) -> Option<usize> {
+    if bytes.get(pos) != Some(&b']') {
+        return None;
+    }
+    let end = pos + 1 + eqs;
+    if bytes.get(pos + 1..end)?.iter().all(|&b| b == b'=') && bytes.get(end) == Some(&b']') {
+        Some(end + 1)
+    } else {
+        None
+    }
+}
+
+/// Splits `special.lua` into deterministic top-level Lua blocks (`do ... end`,
+/// `function ... end`, top-level assignments/tables) using a Lua lexical depth tracker.
+fn split_lua_top_level_blocks(source: &str) -> Result<Vec<String>, String> {
+    let mut blocks = Vec::new();
+    let mut current = String::new();
+    let mut chunk_has_code = false;
+    let mut in_long_bracket: Option<usize> = None;
+    let mut block_depth: i32 = 0;
+    let mut brace_depth: i32 = 0;
+    let mut paren_depth: i32 = 0;
+    let mut bracket_depth: i32 = 0;
+
+    for line in source.split_inclusive('\n') {
+        let bytes = line.as_bytes();
+        let mut i = 0usize;
+        let mut last_token_continues = false;
+        while i < bytes.len() {
+            if let Some(eqs) = in_long_bracket {
+                if let Some(next) = match_long_bracket_close(bytes, i, eqs) {
+                    in_long_bracket = None;
+                    i = next;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            let b = bytes[i];
+            if b.is_ascii_whitespace() {
+                i += 1;
+                continue;
+            }
+            // Line or long comment
+            if b == b'-' && bytes.get(i + 1) == Some(&b'-') {
+                if let Some((eqs, next)) = match_long_bracket_open(bytes, i + 2) {
+                    in_long_bracket = Some(eqs);
+                    i = next;
+                    continue;
+                }
+                break;
+            }
+            chunk_has_code = true;
+            // Quoted string
+            if b == b'"' || b == b'\'' {
+                let quote = b;
+                i += 1;
+                while i < bytes.len() {
+                    if bytes[i] == b'\\' {
+                        i = (i + 2).min(bytes.len());
+                        continue;
+                    }
+                    if bytes[i] == quote {
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                last_token_continues = false;
+                continue;
+            }
+            // Long string
+            if let Some((eqs, next)) = match_long_bracket_open(bytes, i) {
+                in_long_bracket = Some(eqs);
+                i = next;
+                last_token_continues = false;
+                continue;
+            }
+            match b {
+                b'{' => {
+                    brace_depth += 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b'}' => {
+                    brace_depth -= 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b'(' => {
+                    paren_depth += 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b')' => {
+                    paren_depth -= 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b'[' => {
+                    bracket_depth += 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b']' => {
+                    bracket_depth -= 1;
+                    last_token_continues = false;
+                    i += 1;
+                }
+                b'=' | b',' => {
+                    last_token_continues = true;
+                    i += 1;
+                }
+                _ if b.is_ascii_alphabetic() || b == b'_' => {
+                    let prev_dot = i > 0 && matches!(bytes[i - 1], b'.' | b':');
+                    let start = i;
+                    i += 1;
+                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_')
+                    {
+                        i += 1;
+                    }
+                    let word = &line[start..i];
+                    if !prev_dot {
+                        match word {
+                            "function" | "do" | "if" | "repeat" => block_depth += 1,
+                            "end" | "until" => block_depth -= 1,
+                            _ => {}
+                        }
+                        last_token_continues = matches!(word, "or" | "and");
+                    } else {
+                        last_token_continues = false;
+                    }
+                }
+                _ => {
+                    if b == b'.' && bytes.get(i + 1) == Some(&b'.') {
+                        last_token_continues = true;
+                        i += 2;
+                    } else {
+                        last_token_continues = false;
+                        i += 1;
+                    }
+                }
+            }
+            if block_depth < 0 || brace_depth < 0 || paren_depth < 0 || bracket_depth < 0 {
+                return Err("special.lua has unbalanced Lua delimiters".into());
+            }
+        }
+        current.push_str(line);
+        if chunk_has_code
+            && in_long_bracket.is_none()
+            && block_depth == 0
+            && brace_depth == 0
+            && paren_depth == 0
+            && bracket_depth == 0
+            && !last_token_continues
+        {
+            blocks.push(std::mem::take(&mut current));
+            chunk_has_code = false;
+        }
+    }
+
+    if in_long_bracket.is_some()
+        || block_depth != 0
+        || brace_depth != 0
+        || paren_depth != 0
+        || bracket_depth != 0
+    {
+        return Err("special.lua has an unclosed Lua block".into());
+    }
+    if !current.is_empty() {
+        if let Some(last) = blocks.last_mut() {
+            last.push_str(&current);
+        } else {
+            blocks.push(current);
+        }
+    }
+    if blocks.is_empty() {
+        return Err("special.lua contains no executable Lua blocks".into());
+    }
+    Ok(blocks)
+}
+
+/// Strips pure full-line `--` comments (excluding `--[[` long comments) and blank lines
+/// to reclaim space inside PercyOCG's 256 KiB single-script buffer limit.
+fn strip_lua_full_line_comments_and_blanks(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut in_long_bracket: Option<usize> = None;
+    for line in source.split_inclusive('\n') {
+        if let Some(eqs) = in_long_bracket {
+            out.push_str(line);
+            let bytes = line.as_bytes();
+            let mut i = 0;
+            while i < bytes.len() {
+                if match_long_bracket_close(bytes, i, eqs).is_some() {
+                    in_long_bracket = None;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with("--") {
+            if let Some((eqs, _)) = match_long_bracket_open(trimmed.as_bytes(), 2) {
+                // Keep long-bracket comment intact to avoid breaking multi-line structure.
+                let bytes = line.as_bytes();
+                let mut i = 0;
+                while i + 1 < bytes.len() {
+                    if bytes[i] == b'-' && bytes[i + 1] == b'-' {
+                        if let Some((e, next)) = match_long_bracket_open(bytes, i + 2) {
+                            let mut j = next;
+                            let mut closed = false;
+                            while j < bytes.len() {
+                                if match_long_bracket_close(bytes, j, e).is_some() {
+                                    closed = true;
+                                    break;
+                                }
+                                j += 1;
+                            }
+                            if !closed {
+                                in_long_bracket = Some(eqs);
+                            }
+                            break;
+                        }
+                    }
+                    i += 1;
+                }
+                out.push_str(line);
+            }
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// Ensures `utility.lua` preserves any `Auxiliary` fields already defined in `constant.lua`.
+fn protect_auxiliary_init(utility: &str) -> Result<String, String> {
+    let mut out = String::with_capacity(utility.len() + 24);
+    let mut replaced = false;
+    for line in utility.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if !replaced && (trimmed == "Auxiliary={}" || trimmed == "Auxiliary = {}") {
+            let ending = if line.ends_with("\r\n") {
+                "\r\n"
+            } else if line.ends_with('\n') {
+                "\n"
+            } else {
+                ""
+            };
+            out.push_str("Auxiliary=Auxiliary or {}");
+            out.push_str(ending);
+            replaced = true;
+        } else {
+            out.push_str(line);
+        }
+    }
+    if !replaced {
+        return Err("Base utility.lua is missing Auxiliary={} initialization".into());
+    }
+    Ok(out)
+}
+
+fn pack_blocks_into_buckets(
+    blocks: &[String],
+    capacities: &[usize],
+    first_fit: bool,
+) -> Option<Vec<Vec<usize>>> {
+    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); capacities.len()];
+    let mut remaining = capacities.to_vec();
+    let mut current_bucket = 0usize;
+    for (idx, block) in blocks.iter().enumerate() {
+        let cost = block.len();
+        if first_fit {
+            let chosen = remaining.iter().position(|&cap| cap >= cost)?;
+            remaining[chosen] -= cost;
+            buckets[chosen].push(idx);
+        } else {
+            while current_bucket < remaining.len() && remaining[current_bucket] < cost {
+                current_bucket += 1;
+            }
+            if current_bucket >= remaining.len() {
+                return None;
+            }
+            remaining[current_bucket] -= cost;
+            buckets[current_bucket].push(idx);
+        }
+    }
+    Some(buckets)
+}
+
+fn assemble_boot_bucket(
+    base: &str,
+    prefix: &str,
+    blocks: &[String],
+    indices: &[usize],
+    footer: &str,
+) -> Vec<u8> {
+    let mut out = String::with_capacity(
+        base.len()
+            + prefix.len()
+            + footer.len()
+            + indices.iter().map(|&i| blocks[i].len()).sum::<usize>()
+            + 2,
+    );
+    out.push_str(base);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(prefix);
+    for &idx in indices {
+        out.push_str(&blocks[idx]);
+    }
+    out.push_str(footer);
+    out.into_bytes()
+}
+
+/// Splits `special.lua` into PercyOCG boot scripts (`utility.lua` + `procedure.lua`,
+/// expanding to `constant.lua` as a 3rd bucket with `Auxiliary=Auxiliary or {}` guard
+/// when needed). Strictly enforces `< PERCY_SCRIPT_HARD_LIMIT` (`<= PERCY_SCRIPT_SAFE_LIMIT`).
+fn build_split_boot_scripts(
+    base_constant: &[u8],
+    base_utility: &[u8],
+    base_procedure: &[u8],
+    special: &[u8],
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let constant_raw =
+        std::str::from_utf8(base_constant).map_err(|_| "Base constant.lua is not UTF-8")?;
+    let utility_raw =
+        std::str::from_utf8(base_utility).map_err(|_| "Base utility.lua is not UTF-8")?;
+    let procedure_raw =
+        std::str::from_utf8(base_procedure).map_err(|_| "Base procedure.lua is not UTF-8")?;
+    let special_str = std::str::from_utf8(special).map_err(|_| "special.lua is not UTF-8")?;
+    if !special_str.contains("function Auxiliary.PreloadUds()") {
+        return Err("special.lua is missing Auxiliary.PreloadUds()".into());
+    }
+
+    let blocks = split_lua_top_level_blocks(special_str)?;
+    let utility_guarded = protect_auxiliary_init(utility_raw)?;
+    let procedure_stripped = strip_lua_full_line_comments_and_blanks(procedure_raw);
+
+    const UTILITY_PREFIX: &str = "\n-- 706 old-ruling compatibility (utility bucket)\n";
+    const PROCEDURE_PREFIX: &str = "\n-- 706 old-ruling compatibility (procedure bucket)\n";
+    const PROCEDURE_FOOTER: &str = "\nAuxiliary.PreloadUds()\n";
+    const CONSTANT_PREFIX: &str =
+        "\n-- 706 old-ruling compatibility (constant bucket)\nAuxiliary=Auxiliary or {}\naux=Auxiliary\n";
+
+    let extra_newline = |s: &str| usize::from(!s.ends_with('\n'));
+    let cap_for = |base: &str, overhead: usize| -> Option<usize> {
+        PERCY_SCRIPT_SAFE_LIMIT.checked_sub(base.len() + extra_newline(base) + overhead)
+    };
+
+    // Pass 1: 2 buckets (utility.lua + procedure.lua), raw procedure first, then stripped procedure.
+    for proc_base in [procedure_raw, procedure_stripped.as_str()] {
+        if let (Some(u_cap), Some(p_cap)) = (
+            cap_for(&utility_guarded, UTILITY_PREFIX.len()),
+            cap_for(proc_base, PROCEDURE_PREFIX.len() + PROCEDURE_FOOTER.len()),
+        ) {
+            for first_fit in [false, true] {
+                if let Some(buckets) = pack_blocks_into_buckets(&blocks, &[u_cap, p_cap], first_fit)
+                {
+                    let utility_out = assemble_boot_bucket(
+                        &utility_guarded,
+                        UTILITY_PREFIX,
+                        &blocks,
+                        &buckets[0],
+                        "",
+                    );
+                    let procedure_out = assemble_boot_bucket(
+                        proc_base,
+                        PROCEDURE_PREFIX,
+                        &blocks,
+                        &buckets[1],
+                        PROCEDURE_FOOTER,
+                    );
+                    return verify_split_boot_outputs(BTreeMap::from([
+                        ("utility.lua".into(), utility_out),
+                        ("procedure.lua".into(), procedure_out),
+                    ]));
+                }
+            }
+        }
+    }
+
+    // Pass 2: 3 buckets (constant.lua + utility.lua + procedure.lua) for oversized special.lua.
+    let constant_stripped = strip_lua_full_line_comments_and_blanks(constant_raw);
+    let utility_stripped = strip_lua_full_line_comments_and_blanks(&utility_guarded);
+    let candidates = [
+        (
+            constant_raw,
+            utility_guarded.as_str(),
+            procedure_stripped.as_str(),
+        ),
+        (
+            constant_stripped.as_str(),
+            utility_stripped.as_str(),
+            procedure_stripped.as_str(),
+        ),
+    ];
+    for (const_base, util_base, proc_base) in candidates {
+        if let (Some(c_cap), Some(u_cap), Some(p_cap)) = (
+            cap_for(const_base, CONSTANT_PREFIX.len()),
+            cap_for(util_base, UTILITY_PREFIX.len()),
+            cap_for(proc_base, PROCEDURE_PREFIX.len() + PROCEDURE_FOOTER.len()),
+        ) {
+            for first_fit in [false, true] {
+                if let Some(buckets) =
+                    pack_blocks_into_buckets(&blocks, &[c_cap, u_cap, p_cap], first_fit)
+                {
+                    let constant_out =
+                        assemble_boot_bucket(const_base, CONSTANT_PREFIX, &blocks, &buckets[0], "");
+                    let utility_out =
+                        assemble_boot_bucket(util_base, UTILITY_PREFIX, &blocks, &buckets[1], "");
+                    let procedure_out = assemble_boot_bucket(
+                        proc_base,
+                        PROCEDURE_PREFIX,
+                        &blocks,
+                        &buckets[2],
+                        PROCEDURE_FOOTER,
+                    );
+                    let mut outputs = BTreeMap::from([
+                        ("utility.lua".into(), utility_out),
+                        ("procedure.lua".into(), procedure_out),
+                    ]);
+                    if !buckets[0].is_empty() {
+                        outputs.insert("constant.lua".into(), constant_out);
+                    }
+                    return verify_split_boot_outputs(outputs);
+                }
+            }
+        }
+    }
+
+    Err(format!(
+        "706 special.lua ({} bytes) exceeds PercyOCG 256 KiB boot script capacity even across constant.lua + utility.lua + procedure.lua",
+        special.len()
+    ))
+}
+
+fn verify_split_boot_outputs(
+    outputs: BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    for (name, bytes) in &outputs {
+        if bytes.len() >= PERCY_SCRIPT_HARD_LIMIT || bytes.len() > PERCY_SCRIPT_SAFE_LIMIT {
+            return Err(format!(
+                "Generated boot script {name} ({} bytes) exceeds PercyOCG safe limit ({PERCY_SCRIPT_SAFE_LIMIT} bytes / hard limit {PERCY_SCRIPT_HARD_LIMIT} bytes)",
+                bytes.len()
+            ));
+        }
+    }
+    Ok(outputs)
+}
+
+fn read_zip_boot_script(
+    archive: &mut zip::ZipArchive<fs::File>,
+    name: &str,
+) -> Result<Vec<u8>, String> {
+    let candidates = [format!("script/{name}"), name.to_string()];
+    for candidate in &candidates {
+        if let Ok(entry) = archive.by_name(candidate) {
+            if entry.size() > MAX_FILE_BYTES as u64 {
+                return Err(format!("MDPro3 boot script {candidate} exceeds size limit"));
+            }
+            let mut bytes = Vec::new();
+            entry
+                .take(MAX_FILE_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|error| {
+                    format!("Cannot read {candidate} from Data/script.zip: {error}")
+                })?;
+            if bytes.len() > MAX_FILE_BYTES {
+                return Err(format!("MDPro3 boot script {candidate} exceeds size limit"));
+            }
+            return Ok(bytes);
+        }
+    }
+    Err(format!(
+        "MDPro3 Data/script.zip is missing required boot script {name}"
+    ))
+}
+
+fn read_mdpro3_boot_scripts(root: &Path) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
+    let data_dir = root.join("Data");
+    let data_meta = fs::symlink_metadata(&data_dir)
+        .map_err(|error| format!("Missing MDPro3 Data directory: {error}"))?;
+    if settings::is_link_or_reparse(&data_meta) || !data_meta.is_dir() {
+        return Err("MDPro3 Data directory must not be a link".into());
+    }
+    let zip_path = data_dir.join("script.zip");
+    let zip_meta = fs::symlink_metadata(&zip_path)
+        .map_err(|error| format!("Missing MDPro3 Data/script.zip: {error}"))?;
+    if settings::is_link_or_reparse(&zip_meta) || !zip_meta.is_file() {
+        return Err("MDPro3 Data/script.zip must be a regular file".into());
+    }
+    let file = fs::File::open(&zip_path)
+        .map_err(|error| format!("Cannot open MDPro3 Data/script.zip: {error}"))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|error| format!("Invalid MDPro3 Data/script.zip: {error}"))?;
+    let constant = read_zip_boot_script(&mut archive, "constant.lua")?;
+    let utility = read_zip_boot_script(&mut archive, "utility.lua")?;
+    let procedure = read_zip_boot_script(&mut archive, "procedure.lua")?;
+    Ok((constant, utility, procedure))
+}
+
+fn read_ygopro2_boot_script(
+    root: &Path,
+    previous: &ScriptState,
+    name: &str,
+) -> Result<Vec<u8>, String> {
+    if let Some(backup) = previous
+        .files
+        .get(name)
+        .and_then(|managed| managed.original_backup.as_deref())
+    {
+        return read_original(root, backup);
+    }
+    let target = target_path(root, name)?;
+    fs::read(&target).map_err(|error| format!("Missing YGOPro2 base boot script {name}: {error}"))
+}
+
+fn read_ygopro2_boot_scripts(
+    root: &Path,
+    previous: &ScriptState,
+) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
+    let constant = read_ygopro2_boot_script(root, previous, "constant.lua")?;
+    let utility = read_ygopro2_boot_script(root, previous, "utility.lua")?;
+    let procedure = read_ygopro2_boot_script(root, previous, "procedure.lua")?;
+    Ok((constant, utility, procedure))
+}
+
+fn read_split_boot_bases(
+    root: &Path,
+    kind: ClientKind,
+    previous: &ScriptState,
+) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
+    match kind {
+        ClientKind::MdPro3 => read_mdpro3_boot_scripts(root),
+        ClientKind::YgoPro2 => read_ygopro2_boot_scripts(root, previous),
+        _ => Err("SplitBootScripts is only supported for YGOPro2 and MDPro3".into()),
+    }
 }
 fn read_original(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
     if !relative.starts_with("backups/original/")
@@ -1045,7 +1614,8 @@ pub(crate) fn game_running(root: &Path, game_executable: &str) -> bool {
 }
 fn ensure_game_stopped(root: &Path) -> Result<(), String> {
     let config = settings::load(root)?;
-    if game_running(root, &config.game.executable) {
+    let executable = client::resolve_executable_name(root, &config.game.executable);
+    if game_running(root, &executable) {
         return Err("Close this game executable before applying or restoring scripts".into());
     }
     Ok(())
@@ -1289,21 +1859,75 @@ pub fn update(
         mut entries,
         files: prefetched,
     } = select_entries(client, root, choice.as_deref())?;
-    if !is_koishipro(root)? {
-        let special = entries
-            .iter()
-            .find(|entry| entry.path == "special.lua")
-            .ok_or("The 706 script set has no special.lua")?;
-        if entries.iter().any(|entry| entry.path == "utility.lua") {
-            return Err("The 706 script set unexpectedly includes utility.lua".into());
+    let (client_kind, install_mode) = detect_install_mode(root)?;
+    let mut split_boot_scripts: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    match install_mode {
+        ScriptInstallMode::DirectSpecial => {}
+        ScriptInstallMode::MergedUtility => {
+            let special = entries
+                .iter()
+                .find(|entry| entry.path == "special.lua")
+                .ok_or("The 706 script set has no special.lua")?;
+            if entries.iter().any(|entry| entry.path == "utility.lua") {
+                return Err("The 706 script set unexpectedly includes utility.lua".into());
+            }
+            entries.push(GitEntry {
+                path: "utility.lua".into(),
+                mode: "100644".into(),
+                kind: "blob".into(),
+                sha: git_blob_sha(format!("{}:{}", OFFICIAL_UTILITY_BLOB, special.sha).as_bytes()),
+                size: None,
+            });
         }
-        entries.push(GitEntry {
-            path: "utility.lua".into(),
-            mode: "100644".into(),
-            kind: "blob".into(),
-            sha: git_blob_sha(format!("{}:{}", OFFICIAL_UTILITY_BLOB, special.sha).as_bytes()),
-            size: None,
-        });
+        ScriptInstallMode::SplitBootScripts => {
+            if entries
+                .iter()
+                .any(|entry| is_synthetic_boot_script(&entry.path))
+            {
+                return Err(
+                    "The 706 script set unexpectedly includes a boot script (utility/procedure/constant)"
+                        .into(),
+                );
+            }
+            let special_index = entries
+                .iter()
+                .position(|entry| entry.path == "special.lua")
+                .ok_or("The 706 script set has no special.lua")?;
+            let special_entry = entries.remove(special_index);
+            let special_bytes = if let Some(bytes) = prefetched
+                .as_ref()
+                .and_then(|files| files.get("special.lua"))
+            {
+                bytes.clone()
+            } else {
+                download_script(client, &commit, &special_entry)?
+            };
+            let (base_constant, base_utility, base_procedure) =
+                read_split_boot_bases(root, client_kind, &previous)?;
+            split_boot_scripts = build_split_boot_scripts(
+                &base_constant,
+                &base_utility,
+                &base_procedure,
+                &special_bytes,
+            )?;
+            for (name, bytes) in &split_boot_scripts {
+                entries.push(GitEntry {
+                    path: name.clone(),
+                    mode: "100644".into(),
+                    kind: "blob".into(),
+                    sha: git_blob_sha(
+                        format!(
+                            "split-boot:v1:{}:{}:{}",
+                            name,
+                            sha256(bytes),
+                            special_entry.sha
+                        )
+                        .as_bytes(),
+                    ),
+                    size: Some(bytes.len()),
+                });
+            }
+        }
     }
     let remote_paths: HashSet<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
     let mut conflicts = Vec::new();
@@ -1374,7 +1998,7 @@ pub fn update(
                         != Some(prior.installed_sha256.as_str())
             })
         })
-        .filter(|entry| entry.path != "utility.lua")
+        .filter(|entry| !is_synthetic_boot_script(&entry.path))
         .cloned()
         .collect();
     let mut archive_error = None;
@@ -1412,7 +2036,9 @@ pub fn update(
                 continue;
             }
         }
-        let bytes = if entry.path == "utility.lua" {
+        let bytes = if let Some(bytes) = split_boot_scripts.get(&entry.path) {
+            bytes.clone()
+        } else if install_mode == ScriptInstallMode::MergedUtility && entry.path == "utility.lua" {
             let special = planned
                 .iter()
                 .find(|file: &&PlannedFile| file.path == "special.lua")
@@ -1485,11 +2111,22 @@ pub fn update(
         });
     }
 
+    apply_planned_transaction(root, file_lock, previous, next, &observed, &planned)
+}
+
+fn apply_planned_transaction(
+    root: &Path,
+    file_lock: &Mutex<()>,
+    previous: ScriptState,
+    mut next: ScriptState,
+    observed: &BTreeMap<String, Option<String>>,
+    planned: &[PlannedFile],
+) -> Result<UpdateResult, String> {
     let _guard = file_lock
         .lock()
         .map_err(|_| "Script file lock is unavailable")?;
     ensure_game_stopped(root)?;
-    let changed_during_download = changed_paths(root, &observed)?;
+    let changed_during_download = changed_paths(root, observed)?;
     if !changed_during_download.is_empty() {
         return Ok(UpdateResult {
             status: "conflict",
@@ -1529,7 +2166,7 @@ pub fn update(
     )?;
     atomic_write(&pending_path(root), id.as_bytes())?;
     let apply_result: Result<(), String> = (|| {
-        for planned_file in &planned {
+        for planned_file in planned {
             let target = target_path(root, &planned_file.path)?;
             match &planned_file.after {
                 Some(bytes) => atomic_write(&target, bytes)?,
@@ -2408,6 +3045,304 @@ mod tests {
         assert_eq!(fs::read(&unrelated).unwrap(), b"untouched");
         assert!(!pending_path(&root).exists());
         assert!(root.starts_with(std::env::temp_dir()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn split_lua_top_level_blocks_keeps_nested_do_and_tables_intact() {
+        let src = "\
+Auxiliary.Flag = Auxiliary.Flag or {}
+function Auxiliary.PreloadUds()
+    if true then
+        local s = \"end do function\"
+    end
+end
+do
+local P = Auxiliary.Flag
+local tbl = {
+    1,
+    2,
+}
+local function helper()
+    return tbl[1]
+end
+function P.Run()
+    return helper()
+end
+end
+";
+        let blocks = split_lua_top_level_blocks(src).unwrap();
+        assert_eq!(blocks.len(), 3);
+        assert!(blocks[0].contains("Auxiliary.Flag"));
+        assert!(blocks[1].contains("function Auxiliary.PreloadUds()"));
+        assert!(blocks[2].trim_start().starts_with("do"));
+        assert!(blocks[2].trim_end().ends_with("end"));
+        assert_eq!(blocks.concat(), src);
+    }
+
+    #[test]
+    fn split_boot_scripts_packs_two_buckets_and_strips_procedure_comments_when_needed() {
+        let base_constant = b"TYPE_MONSTER=0x1\n";
+        let base_utility = format!(
+            "Auxiliary={{}}\naux=Auxiliary\n{}\n",
+            "local u = 1\n".repeat(12_000)
+        );
+        // Include ~30 KB of full-line comments in base procedure.lua so raw overflows
+        // 260,000 B while stripped fits in 2 buckets.
+        let base_procedure = format!(
+            "{}\nfunction Auxiliary.AddSynchroProcedure() end\n",
+            "-- comment padding line for procedure\n".repeat(2_000)
+        );
+        let block_a = format!(
+            "function Auxiliary.PreloadUds()\n{}\nend\n",
+            "local a = 1\n".repeat(7_000)
+        );
+        let block_b = format!(
+            "do\nlocal t = {{\n{}\n}}\nend\n",
+            "\"12345678901234567890\",\n".repeat(9_000)
+        );
+        let special = format!("{block_a}{block_b}");
+
+        let outputs = build_split_boot_scripts(
+            base_constant,
+            base_utility.as_bytes(),
+            base_procedure.as_bytes(),
+            special.as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(outputs.len(), 2);
+        assert!(outputs.contains_key("utility.lua"));
+        assert!(outputs.contains_key("procedure.lua"));
+        assert!(!outputs.contains_key("constant.lua"));
+        for (name, bytes) in &outputs {
+            assert!(
+                bytes.len() <= PERCY_SCRIPT_SAFE_LIMIT && bytes.len() < PERCY_SCRIPT_HARD_LIMIT,
+                "{name} size {} exceeded limit",
+                bytes.len()
+            );
+        }
+        let util_text = String::from_utf8(outputs["utility.lua"].clone()).unwrap();
+        let proc_text = String::from_utf8(outputs["procedure.lua"].clone()).unwrap();
+        assert!(util_text.starts_with("Auxiliary=Auxiliary or {}\n"));
+        assert!(proc_text.trim_end().ends_with("Auxiliary.PreloadUds()"));
+        assert!(!proc_text.contains("-- comment padding line for procedure"));
+    }
+
+    #[test]
+    fn split_boot_scripts_expands_to_constant_bucket_with_auxiliary_guard_and_rejects_oversize() {
+        let base_constant = b"TYPE_MONSTER=0x1\n";
+        let base_utility = b"Auxiliary={}\naux=Auxiliary\nfunction GetID() end\n";
+        let base_procedure = b"function Auxiliary.AddFusionProc() end\n";
+        let make_block = |name: &str, lines: usize| {
+            format!(
+                "function Auxiliary.{name}()\n{}\nend\n",
+                "local payload_line_for_packing = 1234567890\n".repeat(lines)
+            )
+        };
+        // ~460 KB total across 3 blocks: exceeds 2 buckets (~520 KB minus bases, each <= 260 KB),
+        // fits cleanly into 3 buckets (constant + utility + procedure).
+        let special_3_buckets = format!(
+            "{}{}{}",
+            make_block("PreloadUds", 4_200),
+            make_block("BlockTwo", 4_200),
+            make_block("BlockThree", 4_200),
+        );
+        let outputs = build_split_boot_scripts(
+            base_constant,
+            base_utility,
+            base_procedure,
+            special_3_buckets.as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(outputs.len(), 3);
+        let const_text = String::from_utf8(outputs["constant.lua"].clone()).unwrap();
+        let util_text = String::from_utf8(outputs["utility.lua"].clone()).unwrap();
+        assert!(const_text.contains("Auxiliary=Auxiliary or {}\naux=Auxiliary\n"));
+        assert!(util_text.starts_with("Auxiliary=Auxiliary or {}\n"));
+        for bytes in outputs.values() {
+            assert!(
+                bytes.len() <= PERCY_SCRIPT_SAFE_LIMIT && bytes.len() < PERCY_SCRIPT_HARD_LIMIT
+            );
+        }
+
+        // A single atomic block > 260 KB must be rejected with an explicit error.
+        let oversized = make_block("PreloadUds", 7_000);
+        let err = build_split_boot_scripts(
+            base_constant,
+            base_utility,
+            base_procedure,
+            oversized.as_bytes(),
+        )
+        .unwrap_err();
+        assert!(err.contains("256 KiB"), "{err}");
+    }
+
+    #[test]
+    fn mdpro3_reads_data_script_zip_and_roundtrips_install_overwrite_restore() {
+        let root = std::env::temp_dir().join(format!("srvpro-mdpro3-script-{}", Uuid::new_v4()));
+        fs::create_dir_all(root.join("Data")).unwrap();
+        fs::write(root.join("MDPro3.exe"), b"MZ").unwrap();
+        let mut writer =
+            zip::ZipWriter::new(fs::File::create(root.join("Data/script.zip")).unwrap());
+        let opts = zip::write::FileOptions::default();
+        for (name, body) in [
+            ("script/constant.lua", &b"TYPE_MONSTER=0x1\n"[..]),
+            ("script/utility.lua", &b"Auxiliary={}\naux=Auxiliary\n"[..]),
+            (
+                "script/procedure.lua",
+                &b"function Auxiliary.Proc() end\n"[..],
+            ),
+        ] {
+            writer.start_file(name, opts).unwrap();
+            writer.write_all(body).unwrap();
+        }
+        writer.finish().unwrap();
+
+        let (kind, mode) = detect_install_mode(&root).unwrap();
+        assert_eq!(kind, ClientKind::MdPro3);
+        assert_eq!(mode, ScriptInstallMode::SplitBootScripts);
+
+        // Pre-existing user script in script/ must survive restore.
+        let user_script = target_path(&root, "c100.lua").unwrap();
+        atomic_write(&user_script, b"-- user custom c100\n").unwrap();
+
+        let (base_c, base_u, base_p) = read_mdpro3_boot_scripts(&root).unwrap();
+        let special = b"function Auxiliary.PreloadUds() end\n";
+        let split = build_split_boot_scripts(&base_c, &base_u, &base_p, special).unwrap();
+        assert!(split.contains_key("utility.lua") && split.contains_key("procedure.lua"));
+
+        let mut observed = BTreeMap::new();
+        let mut planned = Vec::new();
+        let mut next = ScriptState::default();
+        for (name, bytes) in split.into_iter().chain(std::iter::once((
+            "c100.lua".into(),
+            b"-- 706 c100\n".to_vec(),
+        ))) {
+            let target = target_path(&root, &name).unwrap();
+            observed.insert(name.clone(), file_hash(&target).unwrap());
+            next.files.insert(
+                name.clone(),
+                ManagedFile {
+                    blob_sha: git_blob_sha(&bytes),
+                    installed_sha256: sha256(&bytes),
+                    original_backup: None,
+                    original_matches_install: Some(false),
+                },
+            );
+            planned.push(PlannedFile {
+                path: name,
+                after: Some(bytes),
+            });
+        }
+        let lock = Mutex::new(());
+        let installed = apply_planned_transaction(
+            &root,
+            &lock,
+            ScriptState::default(),
+            next,
+            &observed,
+            &planned,
+        )
+        .unwrap();
+        assert_eq!(installed.status, "updated");
+        assert!(root.join("script/utility.lua").is_file());
+        assert!(root.join("script/procedure.lua").is_file());
+        assert_eq!(
+            fs::read(root.join("script/c100.lua")).unwrap(),
+            b"-- 706 c100\n"
+        );
+        assert!(!root.join("expansions/script/utility.lua").exists());
+
+        let restored = restore(&root, &lock).unwrap();
+        assert_eq!(restored.status, "restored");
+        assert!(!root.join("script/utility.lua").exists());
+        assert!(!root.join("script/procedure.lua").exists());
+        assert_eq!(
+            fs::read(root.join("script/c100.lua")).unwrap(),
+            b"-- user custom c100\n"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn ygopro2_reads_script_bases_uses_original_backup_on_upgrade_and_restores() {
+        let root = std::env::temp_dir().join(format!("srvpro-ygopro2-script-{}", Uuid::new_v4()));
+        fs::create_dir_all(root.join("script")).unwrap();
+        fs::write(root.join("YGOPro2.exe"), b"MZ").unwrap();
+        let orig_const = b"TYPE_MONSTER=0x1\n";
+        let orig_util = b"Auxiliary={}\naux=Auxiliary\n-- original ygopro2 utility\n";
+        let orig_proc = b"function Auxiliary.Proc() end\n-- original ygopro2 procedure\n";
+        fs::write(root.join("script/constant.lua"), orig_const).unwrap();
+        fs::write(root.join("script/utility.lua"), orig_util).unwrap();
+        fs::write(root.join("script/procedure.lua"), orig_proc).unwrap();
+
+        let (kind, mode) = detect_install_mode(&root).unwrap();
+        assert_eq!(kind, ClientKind::YgoPro2);
+        assert_eq!(mode, ScriptInstallMode::SplitBootScripts);
+
+        let (base_c, base_u, base_p) =
+            read_ygopro2_boot_scripts(&root, &ScriptState::default()).unwrap();
+        assert_eq!(base_u, orig_util);
+        let split = build_split_boot_scripts(
+            &base_c,
+            &base_u,
+            &base_p,
+            b"function Auxiliary.PreloadUds() end\n",
+        )
+        .unwrap();
+
+        let mut observed = BTreeMap::new();
+        let mut planned = Vec::new();
+        let mut next = ScriptState::default();
+        for (name, bytes) in split {
+            let target = target_path(&root, &name).unwrap();
+            observed.insert(name.clone(), file_hash(&target).unwrap());
+            let backup_rel = format!("backups/original/{}.bak", Uuid::new_v4());
+            atomic_write(
+                &settings::data_dir(&root).join(&backup_rel),
+                &fs::read(&target).unwrap(),
+            )
+            .unwrap();
+            next.files.insert(
+                name.clone(),
+                ManagedFile {
+                    blob_sha: git_blob_sha(&bytes),
+                    installed_sha256: sha256(&bytes),
+                    original_backup: Some(backup_rel),
+                    original_matches_install: Some(false),
+                },
+            );
+            planned.push(PlannedFile {
+                path: name,
+                after: Some(bytes),
+            });
+        }
+        let lock = Mutex::new(());
+        apply_planned_transaction(
+            &root,
+            &lock,
+            ScriptState::default(),
+            next.clone(),
+            &observed,
+            &planned,
+        )
+        .unwrap();
+        // On a subsequent upgrade, YGOPro2 must read the clean original backup, not the merged file.
+        let current_state = read_state(&root).unwrap();
+        let (_, upgrade_util, upgrade_proc) =
+            read_ygopro2_boot_scripts(&root, &current_state).unwrap();
+        assert_eq!(upgrade_util, orig_util);
+        assert_eq!(upgrade_proc, orig_proc);
+
+        restore(&root, &lock).unwrap();
+        assert_eq!(
+            fs::read(root.join("script/utility.lua")).unwrap(),
+            orig_util
+        );
+        assert_eq!(
+            fs::read(root.join("script/procedure.lua")).unwrap(),
+            orig_proc
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }
