@@ -1,4 +1,4 @@
-use crate::{api, client, game, scripts, settings};
+use crate::{api, client, extra_deck_ids, game, scripts, settings};
 use base64::Engine;
 use reqwest::blocking::Client;
 use serde::Serialize;
@@ -122,6 +122,101 @@ fn check_deck(bytes: &[u8]) -> Result<(), String> {
         return Err("Deck content is not a YDK file".into());
     }
     Ok(())
+}
+
+/// Moves Extra Deck monsters (Fusion/Synchro/Xyz/Link) out of `#main` into `#extra`.
+/// Deckbuffer exports put Main and Extra cards together under `#main`; YGOPro/YGOPro2
+/// auto-split them on load, but MDPro3 reads `#main` and `#extra` literally.
+fn normalize_deck_ydk(bytes: &[u8]) -> Vec<u8> {
+    let Ok(content) = std::str::from_utf8(bytes) else {
+        return bytes.to_vec();
+    };
+    let line_ending = if content.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let has_bom = content.starts_with('\u{feff}');
+    let body = content.trim_start_matches('\u{feff}');
+
+    let mut header_comments: Vec<&str> = Vec::new();
+    let mut main_cards: Vec<&str> = Vec::new();
+    let mut moved_extra: Vec<&str> = Vec::new();
+    let mut extra_cards: Vec<&str> = Vec::new();
+    let mut side_lines: Vec<&str> = Vec::new();
+    let mut section = 0u8;
+
+    for raw in body.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        match line {
+            "#main" if section == 0 => {
+                section = 1;
+                continue;
+            }
+            "#extra" if section == 1 => {
+                section = 2;
+                continue;
+            }
+            "!side" if section == 2 => {
+                section = 3;
+                continue;
+            }
+            _ => {}
+        }
+        match section {
+            0 => header_comments.push(line),
+            1 => {
+                if let Ok(id) = line.parse::<u32>() {
+                    if extra_deck_ids::is_extra_deck_card(id) {
+                        moved_extra.push(line);
+                        continue;
+                    }
+                }
+                main_cards.push(line);
+            }
+            2 => extra_cards.push(line),
+            _ => side_lines.push(line),
+        }
+    }
+
+    if moved_extra.is_empty() {
+        return bytes.to_vec();
+    }
+
+    let mut out = String::with_capacity(bytes.len() + 16);
+    if has_bom {
+        out.push('\u{feff}');
+    }
+    for line in header_comments {
+        out.push_str(line);
+        out.push_str(line_ending);
+    }
+    out.push_str("#main");
+    out.push_str(line_ending);
+    for line in main_cards {
+        out.push_str(line);
+        out.push_str(line_ending);
+    }
+    out.push_str("#extra");
+    out.push_str(line_ending);
+    for line in moved_extra {
+        out.push_str(line);
+        out.push_str(line_ending);
+    }
+    for line in extra_cards {
+        out.push_str(line);
+        out.push_str(line_ending);
+    }
+    out.push_str("!side");
+    out.push_str(line_ending);
+    for line in side_lines {
+        out.push_str(line);
+        out.push_str(line_ending);
+    }
+    out.into_bytes()
 }
 
 fn check_replay(bytes: &[u8]) -> Result<(), String> {
@@ -250,11 +345,13 @@ pub fn save_and_open(
         }
         _ => return Err("Exactly one download source is required".into()),
     };
-    if kind == "deck" {
+    let bytes = if kind == "deck" {
         check_deck(&bytes)?;
+        normalize_deck_ydk(&bytes)
     } else {
         check_replay(&bytes)?;
-    }
+        bytes
+    };
     let directory = allowed_directory(root, kind)?;
     let saved_name = choose_name(&directory, &stem, extension, &bytes)?;
     let target = directory.join(&saved_name);
@@ -315,6 +412,21 @@ mod tests {
         assert!(check_deck(b"#main\nnot-a-card\n#extra\n!side\n").is_err());
         assert!(check_replay(b"YRP").is_err());
         assert!(check_replay(b"yrp2\0\0\0\0\0\0\0\0\0\0\0\0").is_ok());
+    }
+
+    #[test]
+    fn normalizes_deckbuffer_ydk_by_splitting_extra_deck_cards() {
+        // 7025445 (Junk Synchron, Main), 35952884 (Shooting Quasar Dragon, Synchro),
+        // 52687916 (Trishula, Synchro), 91133740 (Side).
+        let raw = b"#created by deckbuffer\n#main\n7025445\n35952884\n52687916\n#extra\n!side\n91133740\n";
+        let normalized = normalize_deck_ydk(raw);
+        assert_eq!(
+            String::from_utf8(normalized).unwrap(),
+            "#created by deckbuffer\n#main\n7025445\n#extra\n35952884\n52687916\n!side\n91133740\n"
+        );
+
+        let already_split = b"#main\n7025445\n#extra\n35952884\n!side\n91133740\n";
+        assert_eq!(normalize_deck_ydk(already_split), already_split);
     }
 
     #[test]

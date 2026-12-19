@@ -3,6 +3,7 @@ mod card_images;
 mod client;
 mod downloads;
 mod environment;
+mod extra_deck_ids;
 mod game;
 #[cfg(windows)]
 mod instance;
