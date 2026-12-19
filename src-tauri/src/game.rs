@@ -134,6 +134,13 @@ pub fn prefill_client_config(
     }
 }
 
+pub fn prefill_ygopro2_replay_config(root: &Path) {
+    update_arrow_config(
+        &root.join("config/config.conf"),
+        &[("replayShowAll", "1".into())],
+    );
+}
+
 pub fn args(
     settings: &Settings,
     kind: &str,
@@ -293,6 +300,9 @@ pub fn launch_saved(root: &Path, kind: &str, filename: &str) -> Result<(), Strin
     if !resolved.starts_with(&allowed) || !resolved.is_file() {
         return Err("Saved file is outside its directory".into());
     }
+    if kind == "replay" && profile.kind == ClientKind::YgoPro2 {
+        prefill_ygopro2_replay_config(root);
+    }
     spawn(
         root,
         &config,
@@ -380,16 +390,12 @@ mod tests {
                     "-j"
                 ]
             );
-            assert!(
-                args_for_client(kind, &config, "deck-editor", None)
-                    .unwrap()
-                    .is_empty()
-            );
-            assert!(
-                args_for_client(kind, &config, "replay-list", None)
-                    .unwrap()
-                    .is_empty()
-            );
+            assert!(args_for_client(kind, &config, "deck-editor", None)
+                .unwrap()
+                .is_empty());
+            assert!(args_for_client(kind, &config, "replay-list", None)
+                .unwrap()
+                .is_empty());
         }
         let koishi_ladder =
             args_for_client(ClientKind::KoishiPro, &config, "ladder", None).unwrap();
@@ -429,7 +435,16 @@ mod tests {
             args_for_client_in_root(Some(&md_root), ClientKind::MdPro3, &config, "ladder", None)
                 .unwrap(),
             vec![
-                "-n", "Duelist", "-h", "121.4.34.71", "-p", "7911", "-w", "TT", "-d", "八杰-HB",
+                "-n",
+                "Duelist",
+                "-h",
+                "121.4.34.71",
+                "-p",
+                "7911",
+                "-w",
+                "TT",
+                "-d",
+                "八杰-HB",
                 "-j"
             ]
         );
@@ -443,8 +458,17 @@ mod tests {
             )
             .unwrap(),
             vec![
-                "-n", "Duelist", "-h", "121.4.34.71", "-p", "7911", "-w", "M#Room", "-d",
-                "八杰-HB", "-j"
+                "-n",
+                "Duelist",
+                "-h",
+                "121.4.34.71",
+                "-p",
+                "7911",
+                "-w",
+                "M#Room",
+                "-d",
+                "八杰-HB",
+                "-j"
             ]
         );
         let _ = fs::remove_dir_all(&md_root);
@@ -522,10 +546,15 @@ mod tests {
         let y2_root =
             std::env::temp_dir().join(format!("srvpro-ygopro2-cfg-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(y2_root.join("config")).unwrap();
-        fs::write(y2_root.join("config/config.conf"), "name->OldName\n").unwrap();
+        fs::write(
+            y2_root.join("config/config.conf"),
+            "name->OldName\nreplayShowAll->0\n",
+        )
+        .unwrap();
         prefill_client_config(&y2_root, ClientKind::YgoPro2, &config, Some("TT"));
+        prefill_ygopro2_replay_config(&y2_root);
         let y2_updated = fs::read_to_string(y2_root.join("config/config.conf")).unwrap();
-        assert_eq!(y2_updated, "name->Player$123\n");
+        assert_eq!(y2_updated, "name->Player$123\nreplayShowAll->1\n");
         let _ = fs::remove_dir_all(&y2_root);
     }
 
