@@ -1,28 +1,30 @@
 # 706 天梯助手 / 706 Ladder Desktop Helper
 
-给 PC 版 YGOPro / KoishiPro 玩家用的 Windows 小工具：一键进入 1103 环境（2011 年 3 月禁限表、大师规则 2）的天梯匹配，自动更新旧裁定脚本，安装 1103 卡池与禁卡表，并能直接打开官网上的卡组和录像。
+给 PC 版 YGOPro / KoishiPro / YGOPro2 / MDPro3 玩家用的 Windows 小工具：一键进入 1103 环境（2011 年 3 月禁限表、大师规则 2）的天梯匹配，自动更新旧裁定脚本，安装 1103 卡池与禁卡表，并能直接打开官网上的卡组和录像。
 
-**下载：[最新版 Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)**　解压后把全部内容直接放进 YGOPro 或 KoishiPro 的根目录（保留 `srvprotianti-desktop-data` 文件夹），运行助手即可。
+**下载：[最新版 Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)**　解压后把全部内容直接放进 YGOPro、KoishiPro、YGOPro2 或 MDPro3 的根目录（保留 `srvprotianti-desktop-data` 文件夹），运行助手即可。
 
-> **本程序已暂缓发布新版**，当前版本 v0.2.9（含 1103-201103-v7 四语卡库与 1.0.11 签名页面）继续可用。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
+> 当前版本 v0.2.10（新增 YGOPro2 与 MDPro3 客户端支持，含 1103-201103-v7 四语卡库与 1.0.11 签名页面）。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
 
 - 不想装软件：直接用网页版 <https://ocg1103nexus.com>
 - 有问题：[Discord](https://discord.gg/mkRz8mWRdq)
 - 服务端源码与自建方法：[srvprotianti](https://github.com/301zrg/srvprotianti)
 
-**English:** A small Windows helper for YGOPro / KoishiPro players of the Yu-Gi-Oh! OCG **"1103" format** (March 2011 banlist, Master Rule 2): one-click ranked matchmaking, automatic updates of the old-ruling scripts, the 1103 card pool and banlist, and opening decks and replays straight from the ladder website.
-**Download the [latest Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)** and extract everything into your YGOPro or KoishiPro root folder (keep the `srvprotianti-desktop-data` folder).
-**No new releases are currently planned**; v0.2.9 keeps working, and script updates are still delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
+**English:** A small Windows helper for YGOPro / KoishiPro / YGOPro2 / MDPro3 players of the Yu-Gi-Oh! OCG **"1103" format** (March 2011 banlist, Master Rule 2): one-click ranked matchmaking, automatic updates of the old-ruling scripts, the 1103 card pool and banlist, and opening decks and replays straight from the ladder website.
+**Download the [latest Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)** and extract everything into your YGOPro, KoishiPro, YGOPro2, or MDPro3 root folder (keep the `srvprotianti-desktop-data` folder).
+Current release: v0.2.10 (adds YGOPro2 and MDPro3 client support; bundles the `1103-201103-v7` 4-language card pool and signed page package `1.0.11`). Script updates are delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
 
 > **维护者声明（关于 Anthropic / Claude）**
 > 本项目依法继续遵循原仓库的 GNU AGPLv3 协议（详见 `LICENSE`），本声明**不构成**对该协议的任何法律附加限制，也不影响除下文提及主体以外的任何个人、玩家、开发者或社区组织正常使用、修改和分发本项目。
 > 作为本项目维护者，我明确反对并拒绝欢迎 **Anthropic, PBC** 及其关联方（包括 Claude 及相关爬虫/模型训练管线）将本项目的代码、文档与工作成果用于模型训练、微调、评测或商业产品构建。本声明仅代表维护者个人立场与道德请求。
-> 我们由衷“钦佩”那些靠盗版与开源数据完成训练便上屋抽梯、毫无商业道德并肆意破坏用户工作、动辄无理由封禁账号侵吞开发者资金、靠误导性叙事毒化市场、开源社区与学术圈、满口仁义道德却行径卑劣、双重标准的邪教式公司。这种公司高尚且富有魅力的手段，一定会让它统一地球，进而把所有人带入《1984》的美好世界。
+>
+> 我们由衷“敬佩”某些以“安全”与“伦理”为圣经的公司：在把全网开放生态连同数百万册盗版书库当成免费燃料烧完之后，转身就能理直气壮地立起高墙，严禁任何人借其输出开展后续模型研发；一边靠制造恐慌与误导性叙事搅动市场、动辄无理由封禁账号并让开发者的工作成果与预付费用人间蒸发，一边还不忘往学术圈倾倒上千万行刻意混淆、人类无法阅读的代码垃圾来抢占“历史性突破”的头功，却依然能在聚光灯下深情布道如何拯救人类、顺手给同行扣上不道德的帽子。这样一套集“慷社区与作者之慨、割用户之肉、污学术之水、立圣人之牌坊”于大成的先进范式，若真能统一地球，想必一定能把全人类稳稳送进《1984》里最安全、最对齐、最令人安心的美好新世界。
 >
 > **Maintainer Statement (Regarding Anthropic / Claude)**
 > This project remains strictly licensed under GNU AGPLv3 (see `LICENSE`). This statement does **not** impose any additional legal restrictions beyond the license and does not affect normal use, modification, or redistribution by any other individuals, players, developers, or community organizations.
 > As the maintainer, I explicitly object to and do not welcome **Anthropic, PBC** or its affiliates (including Claude and associated crawlers or training pipelines) using this project's code, documentation, or work for model training, fine-tuning, evaluation, or commercial products. This notice is a statement of maintainer preference and ethical request only.
-> We truly "admire" those hypocritical, double-standard, cult-like companies that train on pirated and open-source data only to pull up the ladder behind them—showing zero business ethics, wrecking users' work, arbitrarily banning accounts while pocketing developers' funds, poisoning the market, open-source community, and academia with misleading narratives, and preaching morality while acting without a shred of decency. With such noble and charismatic methods, a company like this is bound to conquer the world and usher all of humanity into the glorious world of *1984*.
+>
+> We truly "admire" those self-anointed prophets of "AI safety" and "ethics": after burning through the open web and millions of pirated books from shadow libraries as free fuel on the way up, they effortlessly pull up the ladder and forbid anyone else from using their outputs for downstream model development; they rattle the market with fearmongering and self-serving narratives, arbitrarily vaporize users' accounts, active work, and prepaid balances without explanation, and even dump millions of lines of deliberately obfuscated, human-unreadable code onto academia to claim "historic breakthroughs"—all while lecturing the industry and open-source community on morality from a spotless pedestal. A paradigm this refined—harvesting from authors and the commons, squeezing users, polluting scientific norms, and preaching virtue all at once—is surely destined to unify the planet and guide humanity into the safest, most well-aligned *1984* utopia imaginable.
 
 ---
 
@@ -30,7 +32,7 @@
 
 放在 YGOPro 或 KoishiPro 根目录的 Windows 桌面客户端。独立签名页面更新自 v0.2.0 起提供，正式版本见 [Releases](https://github.com/301zrg/srvprotianti-desktop/releases)。需求与验收范围见 [DESIGN.md](DESIGN.md)。
 
-2026-12-18 核验：当前 `main`（`453876d`）对应正式程序 [v0.2.9](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.9)（随包 `1103-201103-v7` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用；发布成功不表示两种游戏的全部真实操作已经验收。
+2026-12-20 核验：当前版本 [v0.2.10](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.10)（新增 YGOPro2 与 MDPro3 客户端支持，随包 `1103-201103-v7` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用。
 
 维护者从 [当前实现架构](docs/ARCHITECTURE.md) 查看模块、调用流程、文件归属和构建发布关系；该文档区分已实现行为、设计目标与尚待游戏实测的项目。
 每次改动按 [架构维护规范](docs/ARCHITECTURE.md#9-架构影响与图文同步) 判断影响；关系变化时同步对应图和说明，现有图文准确且已覆盖时保留。
@@ -85,6 +87,22 @@ v0.2.6 起，旧安装记录无法证明某份备份来源时，会逐文件要�
 “安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5267 张卡池、2011.3.1 禁卡表、YGOPro2 四语界面翻译（`translation.conf`）及供 MDPro3 使用的白名单禁卡表（`lflist.whitelist.conf`，由 `scripts/generate-whitelist-lflist.py` 预生成），安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 备份并替换根目录 `cards.cdb`、`strings.conf` 与 `expansions/lflist.conf`；YGOPro2 备份并替换 `cdb/cards.cdb`、`config/lflist.conf`、`config/strings.conf` 与 `config/translation.conf`，并将当前天梯主机写入 `config/hosts.conf` 首行；MDPro3 则采用非破坏性方式，按助手当前界面语言生成 `Expansions/srvpro-1103-<lang>.ypk`（含 1103 卡库、文字与 `$whitelist` 禁卡表），并同步写入 `Data/config.conf` 的 `Host`/`Port` 与 `Data/hosts.conf`（`706天梯`）/ `Data/hosts2.conf`（`706_Ladder`）预设条目，还原时直接删除该扩展包。每次通过助手启动 MDPro3 时还会同步 `Data/config.conf` 的 `Language`、`CardLanguage` 与 `PrereleaseLanguage`（MDPro3 无独立语音语言配置项）。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
 
 使用 MDPro3 时的录像与隐私说明：MDPro3 录制的 `.yrp3d` 会在对局头记录登录串（若包含 `$密码`，请勿直接外发 `.yrp3d` 文件）；对局结束后须在客户端弹窗中手动点击“保存录像”，中途强退或直接离开不会自动保存；此外 `.yrp3d` 文件头会记录 `MasterRule = 3`（内嵌 `.yrp` 决斗数据本身不受影响）。YGOPro2 则会在对局结束返回时自动保存完整 `.yrp3d` 且仅记录纯昵称。
+
+### 四类客户端支持差异与已知局限 / Client Support & Known Limitations
+
+| 维度 / Area | 原版 YGOPro / KoishiPro | YGOPro2 | MDPro3 |
+| --- | --- | --- | --- |
+| 1103 卡池与禁限 | 备份替换根目录文件 / `locales/1103_<lang>/` | 不支持 `$whitelist`；备份替换 `cdb/` 与 `config/` | 非破坏性 `Expansions/srvpro-1103-<lang>.ypk`（含 `$whitelist`） |
+| 706 旧裁定脚本 | `expansions/script/` | 覆盖根目录 `script/`（拆分合入启动脚本以避开 256 KB 上限） | 写入根目录 `script/`（覆盖 `Data/script.zip`，同样拆分启动脚本） |
+| 快捷启动参数 | 完整支持 `-k`、无参数 `-d`/`-r` | 无 `-k`；无默认卡组时“卡组编辑”与“查看录像”仅启动主界面 | 同 YGOPro2；**房间密码 ≥ 20 字符时不支持一键加入/观战**（需游戏内手输） |
+| 语言同步 | 随助手语言切换卡库/界面 | 随助手语言切换 `cdb/`、`strings.conf`、`translation.conf` | 同步 `Language` / `CardLanguage` / `PrereleaseLanguage`（无独立语音语言设置） |
+| 录像与隐私 | 常规 `.yrp` | 对局结束自动保存 `.yrp3d`，仅记录纯昵称 | `.yrp3d` 含登录串（含 `$密码` 勿直接外发）；需手动点保存；文件头标 MR3 |
+| 还原限制 | 可一键恢复环境与上次脚本更新 | **“恢复上次更新”仅回退最近一次脚本更新**；多次更新后升级客户端前，建议先还原原环境再由客户端恢复原版 `script/` | 还原即删 `.ypk` 与 `script/`；更新客户端前请先在设置页还原 |
+
+**English Summary (YGOPro2 & MDPro3 Limitations):**
+- **MDPro3:** Room passwords of **20 or more characters** cannot be passed via CLI one-click join/watch (enter them manually inside MDPro3); `.yrp3d` replays record your full login string (including `$password`—do **not** share `.yrp3d` files directly); replays must be saved manually after a duel; `.yrp3d` headers show Master Rule 3 (embedded `.yrp` duel data is unaffected); no separate voice-language setting.
+- **YGOPro2:** Does not support `$whitelist` banlists (uses backup/replace on `cdb/` and `config/`); 706 scripts are written directly into root `script/` (backing up original files on first overwrite). **Note:** *Undo last update* only rolls back the most recent script update—after multiple updates, restore the original environment here and let the client restore its original `script/` before updating YGOPro2.
+- **Both YGOPro2 & MDPro3:** No `-k` flag and no empty deck-editor / replay-list CLI flags; both split `special.lua` across boot scripts to stay under PercyOCG's 256 KB buffer limit. Restore the original environment and old-ruling scripts before running MyCard or built-in client updaters.
 
 原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v7/manifest.json`。
 

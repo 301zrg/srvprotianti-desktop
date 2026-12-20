@@ -51,8 +51,8 @@
   </section>
   <section class="settings-card" id="scripts">
     <h2 data-i18n="scripts">旧裁定脚本</h2>
-    <p data-i18n="scriptHelp">从 301zrg/specials 的 706 目录更新脚本到 expansions/script。游戏运行时先退出游戏，再应用更新。此操作不会改游戏设置或根目录 script。</p>
-    <p data-i18n="scriptPriority">若旧裁定仍未生效，请在游戏设置中检查“优先扩展脚本”。脚本更新不能保证所有旧录像都可播放。</p>
+    <p id="scriptHelp" data-i18n="scriptHelp">从 301zrg/specials 的 706 目录更新脚本到 expansions/script。游戏运行时先退出游戏，再应用更新。此操作不会改游戏设置或根目录 script。</p>
+    <p id="scriptPriority" data-i18n="scriptPriority">若旧裁定仍未生效，请在游戏设置中检查“优先扩展脚本”。脚本更新不能保证所有旧录像都可播放。</p>
     <p id="scriptVersion" class="status"></p>
     <label for="scriptEnvironment"><span data-i18n="envLabel">规则版本</span>
       <select id="scriptEnvironment"><option value="latest" data-i18n="envLatest">跟随最新</option></select>
@@ -154,10 +154,50 @@ const I18N = {
   }
 };
 const environmentText = {
-  zh: { title: '1103 环境资源', help: '将随程序提供的四语卡池和 2011.3.1 禁卡表安装到当前游戏。请先退出游戏；原文件会备份，可一键恢复。语言切换和服务器地址将在下次启动游戏时同步。', install: '安装／更新 1103 环境', restore: '恢复原环境', absent: '尚未安装 1103 环境', installed: '已安装', recovery: '操作未完成，请先点击恢复原环境', installing: '正在安装环境…', restoring: '正在恢复环境…', installedDone: '1103 环境已安装。', restoredDone: '原环境已恢复。', failed: '操作失败：', detectedClient: '当前识别客户端：', updateNotice: '使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。', mdpro3Note: 'MDPro3 使用白名单禁卡表扩展包（Expansions/srvpro-1103-*.ypk）与根目录散装 script/ 脚本；通过助手启动时会自动同步界面/卡文/先行卡语言（MDPro3 无独立语音语言项），安装 1103 环境时写入服务器预设（706天梯 / 706_Ladder）。注意：MDPro3 录制的 .yrp3d 会记录登录串（含 $密码），请勿直接外发；对局结束需手动点击保存录像，且 .yrp3d 文件头会记录主规则 3（内嵌 .yrp 对局数据不受影响）。使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。', clients: { vanilla: '原版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
-  ja: { title: '1103 環境リソース', help: '同梱の4言語カードデータと2011.3.1禁止・制限リストをゲームに適用します。先にゲームを終了してください。元のファイルはバックアップされ、復元できます。言語とサーバー設定は次回のゲーム起動時に同期されます。', install: '1103環境を導入／更新', restore: '元の環境に戻す', absent: '1103環境は未導入です', installed: '導入済み', recovery: '操作が未完了です。元の環境に戻してください', installing: '環境を導入中…', restoring: '環境を復元中…', installedDone: '1103環境を導入しました。', restoredDone: '元の環境に戻しました。', failed: '操作に失敗しました：', detectedClient: '検出されたクライアント：', updateNotice: 'MyCard やクライアント内蔵の更新を実行する前に、ここで元の環境と旧裁定スクリプトを復元してください。', mdpro3Note: 'MDPro3 ではホワイトリスト版禁止・制限リスト入り拡張パック（Expansions/srvpro-1103-*.ypk）とルート直下の script/ を使用します。アシスタントから起動するたびに UI／カード／先行カード言語を同期し（音声言語の個別設定は非対応）、1103 環境導入時にサーバープリセット（706天梯／706_Ladder）を登録します。注意：MDPro3 の .yrp3d にはログイン文字列（$パスワード含む）が記録されるため直接共有しないでください。また、対局終了時に手動で保存を押す必要があり、.yrp3d ヘッダーにはマスタールール 3 と記録されます（内蔵 .yrp データは正常です）。MyCard や内蔵アップデータを使う前に、ここで元の環境と旧裁定スクリプトを復元してください。', clients: { vanilla: '通常版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
-  en: { title: '1103 environment resources', help: 'Install the bundled four-language card pool and March 2011 banlist into this game. Close the game first. Original files are backed up and can be restored. Language and server changes sync at the next game launch.', install: 'Install/update 1103 environment', restore: 'Restore original environment', absent: '1103 environment is not installed', installed: 'Installed', recovery: 'An operation was interrupted. Restore the original environment first.', installing: 'Installing environment…', restoring: 'Restoring environment…', installedDone: '1103 environment installed.', restoredDone: 'Original environment restored.', failed: 'Operation failed: ', detectedClient: 'Detected client: ', updateNotice: 'Before updating through MyCard or the client’s built-in updater, restore the original environment and old-ruling scripts here first.', mdpro3Note: 'MDPro3 uses a whitelist banlist expansion (Expansions/srvpro-1103-*.ypk) and loose root script/ files. Launching via the assistant syncs UI, card, and prerelease languages (MDPro3 has no separate voice-language setting), and installing the 1103 environment updates server presets (706天梯 / 706_Ladder). Warning: MDPro3 .yrp3d replays store your login string (including $password), so do not share .yrp3d files directly; you must click Save after a duel to keep the replay, and the .yrp3d header records Master Rule 3 (embedded .yrp duel data is unaffected). Restore the original environment and old-ruling scripts before updating via MyCard or the built-in updater.', clients: { vanilla: 'Vanilla YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } },
-  ko: { title: '1103 환경 리소스', help: '포함된 4개 언어 카드 풀과 2011.3.1 금제 목록을 게임에 설치합니다. 먼저 게임을 종료하세요. 원본 파일은 백업되며 복원할 수 있습니다. 언어 및 서버 변경은 다음 게임 실행 때 동기화됩니다.', install: '1103 환경 설치/업데이트', restore: '원래 환경 복원', absent: '1103 환경이 설치되지 않았습니다', installed: '설치됨', recovery: '작업이 중단되었습니다. 먼저 원래 환경을 복원하세요', installing: '환경 설치 중…', restoring: '환경 복원 중…', installedDone: '1103 환경을 설치했습니다.', restoredDone: '원래 환경을 복원했습니다.', failed: '작업 실패: ', detectedClient: '감지된 클라이언트: ', updateNotice: 'MyCard나 클라이언트 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 먼저 복원하세요.', mdpro3Note: 'MDPro3는 화이트리스트 금제 확장팩(Expansions/srvpro-1103-*.ypk)과 루트 script/ 파일을 사용합니다. 도우미로 실행할 때마다 UI·카드·선행 카드 언어를 동기화하며(별도 음성 언어 설정 없음), 1103 환경 설치 시 서버 프리셋(706天梯 / 706_Ladder)을 갱신합니다. 주의: MDPro3의 .yrp3d 리플레이에는 로그인 문자열($비밀번호 포함)이 기록되므로 직접 공유하지 마세요. 또한 듀얼 종료 후 수동으로 저장을 눌러야 하며 .yrp3d 헤더에는 마스터 룰 3으로 기록됩니다(내장 .yrp 데이터는 정상). MyCard나 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 복원하세요.', clients: { vanilla: '기본 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' } }
+  zh: {
+    title: '1103 环境资源', help: '将随程序提供的四语卡池和 2011.3.1 禁卡表安装到当前游戏。请先退出游戏；原文件会备份，可一键恢复。语言切换和服务器地址将在下次启动游戏时同步。', install: '安装／更新 1103 环境', restore: '恢复原环境', absent: '尚未安装 1103 环境', installed: '已安装', recovery: '操作未完成，请先点击恢复原环境', installing: '正在安装环境…', restoring: '正在恢复环境…', installedDone: '1103 环境已安装。', restoredDone: '原环境已恢复。', failed: '操作失败：', detectedClient: '当前识别客户端：',
+    updateNotice: '使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。',
+    ygopro2Note: 'YGOPro2 不支持白名单禁卡表，1103 环境通过备份替换 cdb/ 与 config/ 实现；旧裁定脚本会备份并写入根目录 script/。注意：“恢复上次更新”仅回退最近一次脚本更新，若更新过多次，使用客户端更新前建议先恢复原环境，再由客户端还原原版 script/。',
+    mdpro3Note: 'MDPro3 使用白名单禁卡表扩展包（Expansions/srvpro-1103-*.ypk）与根目录散装 script/ 脚本；通过助手启动时会自动同步界面/卡文/先行卡语言（MDPro3 无独立语音语言项），安装 1103 环境时写入服务器预设（706天梯 / 706_Ladder）。注意：房间密码达 20 字符及以上时不支持一键直连/观战，需在游戏内手动输入；MDPro3 录制的 .yrp3d 会记录登录串（含 $密码），请勿直接外发；对局结束需手动点击保存录像，且 .yrp3d 文件头会记录主规则 3（内嵌 .yrp 对局数据不受影响）。使用 MyCard 或客户端自带更新前，请先在此恢复原环境与旧裁定脚本。',
+    scriptHelpUnity: '从 301zrg/specials 的 706 目录更新脚本到根目录 script/（自动按 256 KB 上限拆分合入启动脚本）。游戏运行时先退出游戏，再应用更新。',
+    scriptPriorityMdpro3: 'MDPro3 会读取根目录 script/ 覆盖内置 Data/script.zip。脚本更新不能保证所有旧录像都可播放。',
+    scriptPriorityYgopro2: 'YGOPro2 会直接读取根目录 script/（首次覆盖会先备份原文件）；多次更新后“恢复上次更新”仅回退最近一次。脚本更新不能保证所有旧录像都可播放。',
+    conflictMore: '……其余 {count} 个文件已省略',
+    clients: { vanilla: '原版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' }
+  },
+  ja: {
+    title: '1103 環境リソース', help: '同梱の4言語カードデータと2011.3.1禁止・制限リストをゲームに適用します。先にゲームを終了してください。元のファイルはバックアップされ、復元できます。言語とサーバー設定は次回のゲーム起動時に同期されます。', install: '1103環境を導入／更新', restore: '元の環境に戻す', absent: '1103環境は未導入です', installed: '導入済み', recovery: '操作が未完了です。元の環境に戻してください', installing: '環境を導入中…', restoring: '環境を復元中…', installedDone: '1103環境を導入しました。', restoredDone: '元の環境に戻しました。', failed: '操作に失敗しました：', detectedClient: '検出されたクライアント：',
+    updateNotice: 'MyCard やクライアント内蔵の更新を実行する前に、ここで元の環境と旧裁定スクリプトを復元してください。',
+    ygopro2Note: 'YGOPro2 はホワイトリスト形式の禁止・制限リストに非対応のため、1103 環境は cdb/ と config/ をバックアップして置き換えます。旧裁定スクリプトはルート直下の script/ にバックアップ付きで上書きされます。注意：「前回の更新を元に戻す」は直前の更新のみを戻すため、複数回更新した後にクライアントを更新する場合は、先に元の環境を復元し、クライアント側で元の script/ を復元してください。',
+    mdpro3Note: 'MDPro3 ではホワイトリスト版禁止・制限リスト入り拡張パック（Expansions/srvpro-1103-*.ypk）とルート直下の script/ を使用します。アシスタントから起動するたびに UI／カード／先行カード言語を同期し（音声言語の個別設定は非対応）、1103 環境導入時にサーバープリセット（706天梯／706_Ladder）を登録します。注意：20文字以上のルームパスワードはワンクリック参加／観戦に非対応のためゲーム内で直接入力してください。MDPro3 の .yrp3d にはログイン文字列（$パスワード含む）が記録されるため直接共有しないでください。また、対局終了時に手動で保存を押す必要があり、.yrp3d ヘッダーにはマスタールール 3 と記録されます（内蔵 .yrp データは正常です）。MyCard や内蔵アップデータを使う前に、ここで元の環境と旧裁定スクリプトを復元してください。',
+    scriptHelpUnity: '301zrg/specials の 706 スクリプトをルート直下の script/ に更新します（256 KB 上限に合わせて起動スクリプトを自動分割します）。ゲームを終了してから適用してください。',
+    scriptPriorityMdpro3: 'MDPro3 はルート直下の script/ を優先して内蔵 Data/script.zip を上書きします。すべての古いリプレイの再生は保証されません。',
+    scriptPriorityYgopro2: 'YGOPro2 はルート直下の script/ を直接読み込みます（初回上書き前にバックアップします）。複数回更新した場合、「前回の更新を元に戻す」は直前の1回のみを戻します。すべての古いリプレイの再生は保証されません。',
+    conflictMore: '…ほか {count} 件のファイルを省略',
+    clients: { vanilla: '通常版 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' }
+  },
+  en: {
+    title: '1103 environment resources', help: 'Install the bundled four-language card pool and March 2011 banlist into this game. Close the game first. Original files are backed up and can be restored. Language and server changes sync at the next game launch.', install: 'Install/update 1103 environment', restore: 'Restore original environment', absent: '1103 environment is not installed', installed: 'Installed', recovery: 'An operation was interrupted. Restore the original environment first.', installing: 'Installing environment…', restoring: 'Restoring environment…', installedDone: '1103 environment installed.', restoredDone: 'Original environment restored.', failed: 'Operation failed: ', detectedClient: 'Detected client: ',
+    updateNotice: 'Before updating through MyCard or the client’s built-in updater, restore the original environment and old-ruling scripts here first.',
+    ygopro2Note: 'YGOPro2 does not support whitelist banlists, so the 1103 environment backs up and replaces cdb/ and config/; old-ruling scripts back up and write into root script/. Note: "Undo last update" only rolls back the most recent script update—after multiple updates, restore the environment here and let the client verify/restore its original script/ before updating YGOPro2.',
+    mdpro3Note: 'MDPro3 uses a whitelist banlist expansion (Expansions/srvpro-1103-*.ypk) and loose root script/ files. Launching via the assistant syncs UI, card, and prerelease languages (MDPro3 has no separate voice-language setting), and installing the 1103 environment updates server presets (706天梯 / 706_Ladder). Warning: room passwords of 20 or more characters cannot be joined/watched via one-click launch (enter them inside MDPro3); MDPro3 .yrp3d replays store your login string (including $password), so do not share .yrp3d files directly; you must click Save after a duel to keep the replay, and the .yrp3d header records Master Rule 3 (embedded .yrp duel data is unaffected). Restore the original environment and old-ruling scripts before updating via MyCard or the built-in updater.',
+    scriptHelpUnity: 'Update 706 scripts from 301zrg/specials into root script/ (automatically splitting boot scripts under the 256 KB limit). Exit the game before applying.',
+    scriptPriorityMdpro3: 'MDPro3 loads loose root script/ files over the bundled Data/script.zip. Updating scripts cannot guarantee playback of every old replay.',
+    scriptPriorityYgopro2: 'YGOPro2 loads scripts directly from root script/ (original files are backed up before first overwrite). After multiple updates, "Undo last update" only rolls back one step. Updating scripts cannot guarantee playback of every old replay.',
+    conflictMore: '…and {count} more files',
+    clients: { vanilla: 'Vanilla YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' }
+  },
+  ko: {
+    title: '1103 환경 리소스', help: '포함된 4개 언어 카드 풀과 2011.3.1 금제 목록을 게임에 설치합니다. 먼저 게임을 종료하세요. 원본 파일은 백업되며 복원할 수 있습니다. 언어 및 서버 변경은 다음 게임 실행 때 동기화됩니다.', install: '1103 환경 설치/업데이트', restore: '원래 환경 복원', absent: '1103 환경이 설치되지 않았습니다', installed: '설치됨', recovery: '작업이 중단되었습니다. 먼저 원래 환경을 복원하세요', installing: '환경 설치 중…', restoring: '환경 복원 중…', installedDone: '1103 환경을 설치했습니다.', restoredDone: '원래 환경을 복원했습니다.', failed: '작업 실패: ', detectedClient: '감지된 클라이언트: ',
+    updateNotice: 'MyCard나 클라이언트 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 먼저 복원하세요.',
+    ygopro2Note: 'YGOPro2는 화이트리스트 금제를 지원하지 않아 1103 환경이 cdb/와 config/를 백업 후 교체하며, 옛 재정 스크립트는 루트 script/에 백업 후 덮어씁니다. 주의: "마지막 업데이트 복원"은 직전 업데이트 1회만 되돌리므로, 여러 번 업데이트한 뒤 클라이언트를 갱신하려면 먼저 원래 환경을 복원하고 클라이언트에서 원본 script/를 복구하세요.',
+    mdpro3Note: 'MDPro3는 화이트리스트 금제 확장팩(Expansions/srvpro-1103-*.ypk)과 루트 script/ 파일을 사용합니다. 도우미로 실행할 때마다 UI·카드·선행 카드 언어를 동기화하며(별도 음성 언어 설정 없음), 1103 환경 설치 시 서버 프리셋(706天梯 / 706_Ladder)을 갱신합니다. 주의: 20자 이상의 방 비밀번호는 원클릭 참가/관전이 불가하므로 게임 내에서 직접 입력하세요. MDPro3의 .yrp3d 리플레이에는 로그인 문자열($비밀번호 포함)이 기록되므로 직접 공유하지 마세요. 또한 듀얼 종료 후 수동으로 저장을 눌러야 하며 .yrp3d 헤더에는 마스터 룰 3으로 기록됩니다(내장 .yrp 데이터는 정상). MyCard나 내장 업데이터로 업데이트하기 전에 여기에서 원래 환경과 옛 재정 스크립트를 복원하세요.',
+    scriptHelpUnity: '301zrg/specials의 706 스크립트를 루트 script/에 갱신합니다(256 KB 제한에 맞춰 부트 스크립트를 자동 분할). 적용하기 전에 게임을 종료하세요.',
+    scriptPriorityMdpro3: 'MDPro3는 루트 script/ 파일을 내장 Data/script.zip보다 우선 로드합니다. 모든 오래된 리플레이 재생은 보장되지 않습니다.',
+    scriptPriorityYgopro2: 'YGOPro2는 루트 script/를 직접 읽습니다(최초 덮어쓰기 전 원본 백업). 여러 번 업데이트하면 "마지막 업데이트 복원"은 직전 1회만 되돌립니다. 모든 오래된 리플레이 재생은 보장되지 않습니다.',
+    conflictMore: '…외 {count}개 파일 생략',
+    clients: { vanilla: '기본 YGOPro', koishipro: 'KoishiPro', ygopro2: 'YGOPro2', mdpro3: 'MDPro3' }
+  }
 };
 const conflictMessages = {
   zh: { kept: '未更新：已保留本地脚本。', changed: '下载期间脚本文件发生变化，未覆盖。请检查后重新更新。' },
@@ -204,7 +244,20 @@ function renderClientInfo() {
     badge.hidden = true;
   }
   document.getElementById('environmentClientNote').textContent =
-    detectedClientKind === 'mdpro3' ? e('mdpro3Note') : e('updateNotice');
+    detectedClientKind === 'mdpro3' ? e('mdpro3Note')
+    : detectedClientKind === 'ygopro2' ? e('ygopro2Note')
+    : e('updateNotice');
+  const scriptHelp = document.getElementById('scriptHelp');
+  const scriptPriority = document.getElementById('scriptPriority');
+  if (detectedClientKind === 'mdpro3' || detectedClientKind === 'ygopro2') {
+    scriptHelp.textContent = e('scriptHelpUnity');
+    scriptPriority.textContent = detectedClientKind === 'mdpro3'
+      ? e('scriptPriorityMdpro3')
+      : e('scriptPriorityYgopro2');
+  } else {
+    scriptHelp.textContent = t('scriptHelp');
+    scriptPriority.textContent = t('scriptPriority');
+  }
 }
 function translateEnvironment() {
   document.getElementById('environmentTitle').textContent = e('title');
@@ -314,7 +367,10 @@ async function runScriptOperation(operation) {
       : await desktop.restoreScripts();
     let overwriteApproved = false;
     if (result.status === 'conflict') {
-      if (confirm(t('conflict') + '\n' + result.files.join('\n'))) {
+      const preview = result.files.length > 20
+        ? result.files.slice(0, 20).concat(e('conflictMore').replace('{count}', String(result.files.length - 20)))
+        : result.files;
+      if (confirm(t('conflict') + '\n' + preview.join('\n'))) {
         overwriteApproved = true;
         result = await desktop.updateScripts(true, environmentId);
       }
@@ -382,20 +438,6 @@ document.getElementById('restoreEnvironment').onclick = () => runEnvironmentOper
 SrvproWeb.init({ translations: I18N, onLanguageChange: function () {
   document.getElementById('showName').textContent = t(document.getElementById('launchName').type === 'password' ? 'show' : 'hide');
   refreshState().catch(() => {});
-  translateEnvironment();
-  refreshEnvironment().catch(() => {});
-} });
-translateEnvironment();
-desktop.onScriptProgress(progress => {
-  if (busy) setStatus(scriptStatus, progress.message || (progress.done + '/' + progress.total));
-});
-load().then(() => {
-  if (new URLSearchParams(location.search).has('update')) runScriptOperation('update');
-});
-</script>
-</body>
-</html>
-catch(() => {});
   translateEnvironment();
   refreshEnvironment().catch(() => {});
 } });

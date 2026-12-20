@@ -1306,30 +1306,20 @@ fn protect_auxiliary_init(utility: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn pack_blocks_into_buckets(
-    blocks: &[String],
-    capacities: &[usize],
-    first_fit: bool,
-) -> Option<Vec<Vec<usize>>> {
+fn pack_blocks_into_buckets(blocks: &[String], capacities: &[usize]) -> Option<Vec<Vec<usize>>> {
     let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); capacities.len()];
     let mut remaining = capacities.to_vec();
     let mut current_bucket = 0usize;
     for (idx, block) in blocks.iter().enumerate() {
         let cost = block.len();
-        if first_fit {
-            let chosen = remaining.iter().position(|&cap| cap >= cost)?;
-            remaining[chosen] -= cost;
-            buckets[chosen].push(idx);
-        } else {
-            while current_bucket < remaining.len() && remaining[current_bucket] < cost {
-                current_bucket += 1;
-            }
-            if current_bucket >= remaining.len() {
-                return None;
-            }
-            remaining[current_bucket] -= cost;
-            buckets[current_bucket].push(idx);
+        while current_bucket < remaining.len() && remaining[current_bucket] < cost {
+            current_bucket += 1;
         }
+        if current_bucket >= remaining.len() {
+            return None;
+        }
+        remaining[current_bucket] -= cost;
+        buckets[current_bucket].push(idx);
     }
     Some(buckets)
 }
@@ -1401,28 +1391,25 @@ fn build_split_boot_scripts(
             cap_for(&utility_guarded, UTILITY_PREFIX.len()),
             cap_for(proc_base, PROCEDURE_PREFIX.len() + PROCEDURE_FOOTER.len()),
         ) {
-            for first_fit in [false, true] {
-                if let Some(buckets) = pack_blocks_into_buckets(&blocks, &[u_cap, p_cap], first_fit)
-                {
-                    let utility_out = assemble_boot_bucket(
-                        &utility_guarded,
-                        UTILITY_PREFIX,
-                        &blocks,
-                        &buckets[0],
-                        "",
-                    );
-                    let procedure_out = assemble_boot_bucket(
-                        proc_base,
-                        PROCEDURE_PREFIX,
-                        &blocks,
-                        &buckets[1],
-                        PROCEDURE_FOOTER,
-                    );
-                    return verify_split_boot_outputs(BTreeMap::from([
-                        ("utility.lua".into(), utility_out),
-                        ("procedure.lua".into(), procedure_out),
-                    ]));
-                }
+            if let Some(buckets) = pack_blocks_into_buckets(&blocks, &[u_cap, p_cap]) {
+                let utility_out = assemble_boot_bucket(
+                    &utility_guarded,
+                    UTILITY_PREFIX,
+                    &blocks,
+                    &buckets[0],
+                    "",
+                );
+                let procedure_out = assemble_boot_bucket(
+                    proc_base,
+                    PROCEDURE_PREFIX,
+                    &blocks,
+                    &buckets[1],
+                    PROCEDURE_FOOTER,
+                );
+                return verify_split_boot_outputs(BTreeMap::from([
+                    ("utility.lua".into(), utility_out),
+                    ("procedure.lua".into(), procedure_out),
+                ]));
             }
         }
     }
@@ -1448,30 +1435,26 @@ fn build_split_boot_scripts(
             cap_for(util_base, UTILITY_PREFIX.len()),
             cap_for(proc_base, PROCEDURE_PREFIX.len() + PROCEDURE_FOOTER.len()),
         ) {
-            for first_fit in [false, true] {
-                if let Some(buckets) =
-                    pack_blocks_into_buckets(&blocks, &[c_cap, u_cap, p_cap], first_fit)
-                {
-                    let constant_out =
-                        assemble_boot_bucket(const_base, CONSTANT_PREFIX, &blocks, &buckets[0], "");
-                    let utility_out =
-                        assemble_boot_bucket(util_base, UTILITY_PREFIX, &blocks, &buckets[1], "");
-                    let procedure_out = assemble_boot_bucket(
-                        proc_base,
-                        PROCEDURE_PREFIX,
-                        &blocks,
-                        &buckets[2],
-                        PROCEDURE_FOOTER,
-                    );
-                    let mut outputs = BTreeMap::from([
-                        ("utility.lua".into(), utility_out),
-                        ("procedure.lua".into(), procedure_out),
-                    ]);
-                    if !buckets[0].is_empty() {
-                        outputs.insert("constant.lua".into(), constant_out);
-                    }
-                    return verify_split_boot_outputs(outputs);
+            if let Some(buckets) = pack_blocks_into_buckets(&blocks, &[c_cap, u_cap, p_cap]) {
+                let constant_out =
+                    assemble_boot_bucket(const_base, CONSTANT_PREFIX, &blocks, &buckets[0], "");
+                let utility_out =
+                    assemble_boot_bucket(util_base, UTILITY_PREFIX, &blocks, &buckets[1], "");
+                let procedure_out = assemble_boot_bucket(
+                    proc_base,
+                    PROCEDURE_PREFIX,
+                    &blocks,
+                    &buckets[2],
+                    PROCEDURE_FOOTER,
+                );
+                let mut outputs = BTreeMap::from([
+                    ("utility.lua".into(), utility_out),
+                    ("procedure.lua".into(), procedure_out),
+                ]);
+                if !buckets[0].is_empty() {
+                    outputs.insert("constant.lua".into(), constant_out);
                 }
+                return verify_split_boot_outputs(outputs);
             }
         }
     }

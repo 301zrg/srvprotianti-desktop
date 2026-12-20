@@ -285,6 +285,8 @@ pub fn launch(
 pub fn spawn(root: &Path, settings: &Settings, arguments: &[String]) -> Result<(), String> {
     let program = executable(root, settings)?;
     environment::prepare_launch(root, settings)?;
+    let client_kind = client::detect_client(root);
+    sync_client_language(root, client_kind, settings);
     Command::new(program)
         .current_dir(root)
         .args(arguments)
