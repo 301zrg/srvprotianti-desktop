@@ -27,7 +27,17 @@ fn read_arrow_config_value(path: &Path, key: &str) -> Option<String> {
     None
 }
 
-fn update_arrow_config(path: &Path, updates: &[(&str, String)]) {
+pub(crate) fn locale_for_ui_language(language: &str) -> Option<&'static str> {
+    match language {
+        "zh" => Some("zh-CN"),
+        "ja" => Some("ja-JP"),
+        "en" => Some("en-US"),
+        "ko" => Some("ko-KR"),
+        _ => None,
+    }
+}
+
+pub(crate) fn update_arrow_config(path: &Path, updates: &[(&str, String)]) {
     let Ok(content) = fs::read_to_string(path) else {
         return;
     };
@@ -132,6 +142,23 @@ pub fn prefill_client_config(
         }
         ClientKind::VanillaYgoPro | ClientKind::KoishiPro => {}
     }
+}
+
+pub fn sync_client_language(root: &Path, client_kind: ClientKind, settings: &Settings) {
+    if client_kind != ClientKind::MdPro3 {
+        return;
+    }
+    let Some(locale) = locale_for_ui_language(settings.ui.language.as_str()) else {
+        return;
+    };
+    update_arrow_config(
+        &root.join("Data/config.conf"),
+        &[
+            ("Language", locale.to_string()),
+            ("CardLanguage", locale.to_string()),
+            ("PrereleaseLanguage", locale.to_string()),
+        ],
+    );
 }
 
 pub fn prefill_ygopro2_replay_config(root: &Path) {
@@ -556,6 +583,28 @@ mod tests {
         let y2_updated = fs::read_to_string(y2_root.join("config/config.conf")).unwrap();
         assert_eq!(y2_updated, "name->Player$123\nreplayShowAll->1\n");
         let _ = fs::remove_dir_all(&y2_root);
+    }
+
+    #[test]
+    fn sync_client_language_updates_all_mdpro3_language_keys() {
+        let mut config = settings();
+        config.ui.language = "ja".into();
+        let md_root =
+            std::env::temp_dir().join(format!("srvpro-mdpro3-lang-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(md_root.join("Data")).unwrap();
+        fs::write(
+            md_root.join("Data/config.conf"),
+            "Language->zh-CN\r\nCardLanguage->zh-CN\r\nPrereleaseLanguage->zh-CN\r\nVoiceVol->0.8\r\n",
+        )
+        .unwrap();
+
+        sync_client_language(&md_root, ClientKind::MdPro3, &config);
+        let updated = fs::read_to_string(md_root.join("Data/config.conf")).unwrap();
+        assert!(updated.contains("Language->ja-JP\r\n"));
+        assert!(updated.contains("CardLanguage->ja-JP\r\n"));
+        assert!(updated.contains("PrereleaseLanguage->ja-JP\r\n"));
+        assert!(updated.contains("VoiceVol->0.8\r\n"));
+        let _ = fs::remove_dir_all(&md_root);
     }
 
     #[test]

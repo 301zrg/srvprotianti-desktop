@@ -113,9 +113,9 @@ flowchart TB
 | [downloads.rs](../src-tauri/src/downloads.rs) | 来源与内容校验、Windows 文件名处理、同名内容去重、按 `ClientProfile` 保存到 `deck/`(`Deck/`) 与 `replay/`(`Replay/`) 并尝试打开 |
 | [reports.rs](../src-tauri/src/reports.rs) | XLSX/CSV 另存为对话框，校验建议文件名与 8 MiB 内容上限，仅向用户选择且扩展名匹配的普通文件原子写入；XLSX 另查 ZIP 部件标记、512 部件/32 MiB 展开大小、拒绝宏部件，不自动打开文件 |
 | [card_images.rs](../src-tauri/src/card_images.rs) | `read_card_images` 仅接受数字卡号，按 `ClientProfile` 只读游戏根目录卡图（原版/KoishiPro `pics/`、`expansions/pics/`；YGOPro2 `picture/card/`；MDPro3 `Picture/Art/`）的 jpg/jpeg/png/webp；拒绝目录和文件重解析点，限制每图 2 MiB、每次合计 4 MiB，返回 Base64，不接受任意路径或写文件 |
-| [game.rs](../src-tauri/src/game.rs) | 按 `ClientProfile` 解析同目录 EXE、组合参数数组（YGOPro2/MDPro3 省略 `-k`）、调用环境检查，以游戏根目录为工作目录启动进程 |
+| [game.rs](../src-tauri/src/game.rs) | 按 `ClientProfile` 解析同目录 EXE、组合参数数组（YGOPro2/MDPro3 省略 `-k`）、启动前同步 MDPro3 语言键（`Language`/`CardLanguage`/`PrereleaseLanguage`）并预填客户端配置、调用环境检查，以游戏根目录为工作目录启动进程 |
 | [scripts.rs](../src-tauri/src/scripts.rs) | 固定来源 Lua 检查下载、客户端模式判定（原版 `MergedUtility`、KoishiPro `DirectSpecial`、YGOPro2/MDPro3 `SplitBootScripts` 动态拆入 `utility.lua`/`procedure.lua`/`constant.lua` 并严格校验 `< 262,144` B）、进程检查、冲突检查、清单与事务恢复 |
-| [environment.rs](../src-tauri/src/environment.rs) | 离线 1103 资源校验（含 `lflist.whitelist.conf`）、备份安装、启动时同步语言与服务器、恢复原环境；支持原版 YGOPro、KoishiPro（`locales/1103_<lang>/`）、YGOPro2（`cdb/` 与 `config/` 映射）与 MDPro3（非破坏性 `Expansions/srvpro-1103-<lang>.ypk` 白名单扩展包） |
+| [environment.rs](../src-tauri/src/environment.rs) | 离线 1103 资源校验（含 `lflist.whitelist.conf` 与四语 `translation.conf`）、备份安装、启动时同步语言与服务器、恢复原环境；支持原版 YGOPro（根目录 `cards.cdb`/`strings.conf`）、KoishiPro（`locales/1103_<lang>/`）、YGOPro2（`cdb/`、`config/strings.conf`、`config/translation.conf` 与 `config/hosts.conf` 首行写入）与 MDPro3（非破坏性 `Expansions/srvpro-1103-<lang>.ypk` 白名单扩展包，并更新 `Data/config.conf` 及 `Data/hosts.conf` `706天梯` / `Data/hosts2.conf` `706_Ladder`） |
 | [updater.rs](../src-tauri/src/updater.rs) | 校验静态版本清单、缓存结果/失败冷却、构造固定 tag 的下载地址；不替换正在运行的程序 |
 | [instance.rs](../src-tauri/src/instance.rs) | Windows 上按规范化游戏目录生成互斥体名称，重复启动时激活已有窗口 |
 | [webview.rs](../src-tauri/src/webview.rs) | 创建 WebView 前检查 WebView2，缺失时提供原生提示与安装页面入口 |

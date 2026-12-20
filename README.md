@@ -14,6 +14,14 @@
 **Download the [latest Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)** and extract everything into your YGOPro or KoishiPro root folder (keep the `srvprotianti-desktop-data` folder).
 **No new releases are currently planned**; v0.2.9 keeps working, and script updates are still delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
 
+> **维护者声明（关于 Anthropic / Claude）**
+> 本项目依法继续遵循原仓库的 GNU AGPLv3 协议（详见 `LICENSE`），本声明**不构成**对该协议的任何法律附加限制，也不影响除下文提及主体以外的任何个人、玩家、开发者或社区组织正常使用、修改和分发本项目。
+> 作为本项目维护者，我明确反对并拒绝欢迎 **Anthropic, PBC** 及其关联方（包括 Claude 及相关爬虫/模型训练管线）将本项目的代码、文档与工作成果用于模型训练、微调、评测或商业产品构建。本声明仅代表维护者个人立场与道德请求。
+>
+> **Maintainer Statement (Regarding Anthropic / Claude)**
+> This project remains strictly licensed under GNU AGPLv3 (see `LICENSE`). This statement does **not** impose any additional legal restrictions beyond the license and does not affect normal use, modification, or redistribution by any other individuals, players, developers, or community organizations.
+> As the maintainer, I explicitly object to and do not welcome **Anthropic, PBC** or its affiliates (including Claude and associated crawlers or training pipelines) using this project's code, documentation, or work for model training, fine-tuning, evaluation, or commercial products. This notice is a statement of maintainer preference and ethical request only.
+
 ---
 
 ## 706 天梯助手
@@ -72,7 +80,9 @@ Windows CI 每次构建提供用于检查的 ZIP 和版本清单 artifact。维�
 
 v0.2.6 起，旧安装记录无法证明某份备份来源时，会逐文件要求选择“移除覆盖并跟随目标规则”或“恢复我的原文件”；取消则不应用本次更新，备份始终保留。仅凭原文件与首次安装版本不同，不能认定它是玩家自己的文件。设置页和录像切换共用该流程；需要配套页面 1.0.9，旧页面遇到待确认备份会停止并报错，不会继续启动录像。这里只管理 706 覆盖层，不按录像自动替换 Core、卡库、基础脚本或禁卡表。
 
-“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5267 张卡池、2011.3.1 禁卡表及供 MDPro3 使用的白名单禁卡表（`lflist.whitelist.conf`，由 `scripts/generate-whitelist-lflist.py` 预生成），安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 备份并替换根目录 `cards.cdb` 与 `expansions/lflist.conf`；YGOPro2 备份并替换 `cdb/cards.cdb`、`config/lflist.conf` 与 `config/strings.conf`；MDPro3 则采用非破坏性方式，按 `Data/config.conf` 的卡图/界面语言生成 `Expansions/srvpro-1103-<lang>.ypk`（含 1103 卡库、文字与 `$whitelist` 禁卡表），还原时直接删除该扩展包。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
+“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5267 张卡池、2011.3.1 禁卡表、YGOPro2 四语界面翻译（`translation.conf`）及供 MDPro3 使用的白名单禁卡表（`lflist.whitelist.conf`，由 `scripts/generate-whitelist-lflist.py` 预生成），安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 备份并替换根目录 `cards.cdb`、`strings.conf` 与 `expansions/lflist.conf`；YGOPro2 备份并替换 `cdb/cards.cdb`、`config/lflist.conf`、`config/strings.conf` 与 `config/translation.conf`，并将当前天梯主机写入 `config/hosts.conf` 首行；MDPro3 则采用非破坏性方式，按助手当前界面语言生成 `Expansions/srvpro-1103-<lang>.ypk`（含 1103 卡库、文字与 `$whitelist` 禁卡表），并同步写入 `Data/config.conf` 的 `Host`/`Port` 与 `Data/hosts.conf`（`706天梯`）/ `Data/hosts2.conf`（`706_Ladder`）预设条目，还原时直接删除该扩展包。每次通过助手启动 MDPro3 时还会同步 `Data/config.conf` 的 `Language`、`CardLanguage` 与 `PrereleaseLanguage`（MDPro3 无独立语音语言配置项）。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
+
+使用 MDPro3 时的录像与隐私说明：MDPro3 录制的 `.yrp3d` 会在对局头记录登录串（若包含 `$密码`，请勿直接外发 `.yrp3d` 文件）；对局结束后须在客户端弹窗中手动点击“保存录像”，中途强退或直接离开不会自动保存；此外 `.yrp3d` 文件头会记录 `MasterRule = 3`（内嵌 `.yrp` 决斗数据本身不受影响）。YGOPro2 则会在对局结束返回时自动保存完整 `.yrp3d` 且仅记录纯昵称。
 
 原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v7/manifest.json`。
 

@@ -9,6 +9,8 @@ use uuid::Uuid;
 
 const MDPRO3_YPK_PREFIX: &str = "srvpro-1103-";
 const MDPRO3_YPK_SUFFIX: &str = ".ypk";
+const MDPRO3_HOST_NAME_ZH: &str = "706天梯";
+const MDPRO3_HOST_NAME_GLOBAL: &str = "706_Ladder";
 
 const REVISION: &str = "1103-201103-v7";
 /// Older installed revisions this build upgrades in place.
@@ -175,6 +177,114 @@ fn with_ladder_server(original: &[u8], host: &str, port: u16) -> Result<String, 
     Ok(updated)
 }
 
+/// Inserts the configured game host:port as line 0 of YGOPro2 config/hosts.conf without duplicating it.
+fn with_ygopro2_ladder_host(original: &[u8], host: &str, port: u16) -> Result<String, String> {
+    let text = std::str::from_utf8(original).map_err(|_| "hosts.conf is not UTF-8")?;
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let addr = format!("{host}:{port}");
+    let addr_prefix = format!("{addr} ");
+    let mut lines = vec![addr_prefix.clone()];
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed == addr || line.starts_with(&addr_prefix) {
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    let mut updated = lines.join(newline);
+    updated.push_str(newline);
+    Ok(updated)
+}
+
+/// Replaces or inserts a single named preset line in MDPro3 Data/hosts.conf or Data/hosts2.conf.
+fn with_mdpro3_named_host(
+    original: &[u8],
+    entry_name: &str,
+    host: &str,
+    port: u16,
+) -> Result<String, String> {
+    let text = std::str::from_utf8(original).map_err(|_| "hosts.conf is not UTF-8")?;
+    let newline = if text.contains("\r\n") || text.is_empty() {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let replacement = format!("{entry_name} {host} {port} ");
+    let mut replaced = false;
+    let mut lines = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.split(' ').next() == Some(entry_name) {
+            if !replaced {
+                lines.push(replacement.clone());
+                replaced = true;
+            }
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    if !replaced {
+        lines.insert(0, replacement);
+    }
+    let mut updated = lines.join(newline);
+    if !updated.is_empty() {
+        updated.push_str(newline);
+    }
+    Ok(updated)
+}
+
+fn sync_ygopro2_hosts(root: &Path, config: &settings::Settings) -> Result<(), String> {
+    let path = checked_path(root, "config/hosts.conf")?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let original = read_if_exists(&path)?.unwrap_or_default();
+    let updated =
+        with_ygopro2_ladder_host(&original, &config.server.game_host, config.server.game_port)?;
+    if updated.as_bytes() != original.as_slice() {
+        settings::atomic_write(&path, updated.as_bytes())?;
+    }
+    Ok(())
+}
+
+fn sync_mdpro3_config_and_hosts(root: &Path, config: &settings::Settings) -> Result<(), String> {
+    let locale = resolve_locale(config.ui.language.as_str())?;
+    let config_path = checked_path(root, "Data/config.conf")?;
+    if config_path.is_file() {
+        game::update_arrow_config(
+            &config_path,
+            &[
+                ("Language", locale.to_string()),
+                ("CardLanguage", locale.to_string()),
+                ("PrereleaseLanguage", locale.to_string()),
+                ("Host", config.server.game_host.clone()),
+                ("Port", config.server.game_port.to_string()),
+            ],
+        );
+    }
+    for (relative, entry_name) in [
+        ("Data/hosts.conf", MDPRO3_HOST_NAME_ZH),
+        ("Data/hosts2.conf", MDPRO3_HOST_NAME_GLOBAL),
+    ] {
+        let path = checked_path(root, relative)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let original = read_if_exists(&path)?.unwrap_or_default();
+        let updated = with_mdpro3_named_host(
+            &original,
+            entry_name,
+            &config.server.game_host,
+            config.server.game_port,
+        )?;
+        if updated.as_bytes() != original.as_slice() {
+            settings::atomic_write(&path, updated.as_bytes())?;
+        }
+    }
+    Ok(())
+}
+
 fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, String> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
@@ -321,6 +431,7 @@ fn verified_assets(root: &Path) -> Result<(), String> {
         for (name, key) in [
             ("cards.cdb", "cardsSha256"),
             ("strings.conf", "stringsSha256"),
+            ("translation.conf", "translationSha256"),
         ] {
             let bytes = asset(root, &format!("{locale}/{name}"))?;
             if manifest["locales"][locale][key].as_str() != Some(hash(&bytes).as_str()) {
@@ -606,12 +717,7 @@ fn resolve_locale(language: &str) -> Result<&'static str, String> {
         .ok_or_else(|| "Unsupported resource language".into())
 }
 
-fn resolve_mdpro3_locale(root: &Path, config: &settings::Settings) -> Result<&'static str, String> {
-    if let Some(code) = client::read_client_language(root, ClientKind::MdPro3) {
-        if let Ok(locale) = resolve_locale(code) {
-            return Ok(locale);
-        }
-    }
+fn resolve_mdpro3_locale(config: &settings::Settings) -> Result<&'static str, String> {
     resolve_locale(config.ui.language.as_str())
 }
 
@@ -685,7 +791,8 @@ fn install_mdpro3(
     state: &mut InstallState,
     config: &settings::Settings,
 ) -> Result<(), String> {
-    let locale = resolve_mdpro3_locale(root, config)?;
+    let locale = resolve_mdpro3_locale(config)?;
+    sync_mdpro3_config_and_hosts(root, config)?;
     let relative = mdpro3_ypk_relative(locale);
     let expansions = checked_path(root, "Expansions")?;
     fs::create_dir_all(&expansions).map_err(|error| error.to_string())?;
@@ -787,6 +894,13 @@ fn apply_locale_and_config(
             "config/strings.conf",
             &asset(root, &format!("{locale}/strings.conf"))?,
         )?;
+        put(
+            root,
+            state,
+            "config/translation.conf",
+            &asset(root, &format!("{locale}/translation.conf"))?,
+        )?;
+        sync_ygopro2_hosts(root, config)?;
         return Ok(());
     }
     if state.kind == "ygopro" {
@@ -795,6 +909,12 @@ fn apply_locale_and_config(
             state,
             "cards.cdb",
             &asset(root, &format!("{locale}/cards.cdb"))?,
+        )?;
+        put(
+            root,
+            state,
+            "strings.conf",
+            &asset(root, &format!("{locale}/strings.conf"))?,
         )?;
     }
     let relative = "system_user.conf";
@@ -1040,7 +1160,8 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
         verify_managed(root, entry)?;
     }
     if state.kind == "mdpro3" {
-        let locale = resolve_mdpro3_locale(root, config)?;
+        sync_mdpro3_config_and_hosts(root, config)?;
+        let locale = resolve_mdpro3_locale(config)?;
         let expected_rel = mdpro3_ypk_relative(locale);
         let expected_ypk = build_mdpro3_ypk(root, locale)?;
         let current = read_if_exists(&checked_path(root, &expected_rel)?)?;
@@ -1075,10 +1196,13 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
     let locale = resolve_locale(config.ui.language.as_str())?;
     let mut needs_sync = false;
     if state.kind == "ygopro2" {
+        sync_ygopro2_hosts(root, config)?;
         needs_sync |= read_if_exists(&checked_path(root, "cdb/cards.cdb")?)?
             != Some(asset(root, &format!("{locale}/cards.cdb"))?);
         needs_sync |= read_if_exists(&checked_path(root, "config/strings.conf")?)?
             != Some(asset(root, &format!("{locale}/strings.conf"))?);
+        needs_sync |= read_if_exists(&checked_path(root, "config/translation.conf")?)?
+            != Some(asset(root, &format!("{locale}/translation.conf"))?);
     } else {
         let old_config =
             read_if_exists(&checked_path(root, "system_user.conf")?)?.unwrap_or_default();
@@ -1093,6 +1217,8 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
         if state.kind == "ygopro" {
             needs_sync |= read_if_exists(&checked_path(root, "cards.cdb")?)?
                 != Some(asset(root, &format!("{locale}/cards.cdb"))?);
+            needs_sync |= read_if_exists(&checked_path(root, "strings.conf")?)?
+                != Some(asset(root, &format!("{locale}/strings.conf"))?);
         }
     }
     let expansion_dir = checked_path(root, "expansions")?;
@@ -1212,6 +1338,7 @@ mod tests {
         )
         .unwrap();
         fs::write(root.join("cards.cdb"), b"original root database").unwrap();
+        fs::write(root.join("strings.conf"), b"original root strings").unwrap();
         fs::write(
             root.join("system_user.conf"),
             b"sound = 1\nlocale = zh-CN\n",
@@ -1242,6 +1369,10 @@ mod tests {
             fs::read(root.join("cards.cdb")).unwrap(),
             asset(&root, "zh-CN/cards.cdb").unwrap()
         );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            asset(&root, "zh-CN/strings.conf").unwrap()
+        );
         let installed_banlist = fs::read(root.join("expansions/lflist.conf")).unwrap();
         assert!(installed_banlist.starts_with(&asset(&root, "lflist.conf").unwrap()));
         assert!(installed_banlist.ends_with(b"!Other list\n123 0\n"));
@@ -1251,11 +1382,19 @@ mod tests {
             fs::read(root.join("cards.cdb")).unwrap(),
             asset(&root, "ja-JP/cards.cdb").unwrap()
         );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            asset(&root, "ja-JP/strings.conf").unwrap()
+        );
         assert!(!prepare_launch(&root, &config).is_err());
         restore(&root).unwrap();
         assert_eq!(
             fs::read(root.join("cards.cdb")).unwrap(),
             b"original root database"
+        );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            b"original root strings"
         );
         assert_eq!(
             fs::read(root.join("expansions/extra.cdb")).unwrap(),
@@ -1729,6 +1868,12 @@ mod tests {
         fs::write(root.join("cdb/cards.cdb"), b"orig ygopro2 cdb").unwrap();
         fs::write(root.join("config/lflist.conf"), b"!Existing\n999 0\n").unwrap();
         fs::write(root.join("config/strings.conf"), b"orig ygopro2 strings").unwrap();
+        fs::write(root.join("config/translation.conf"), b"orig ygopro2 trans").unwrap();
+        fs::write(
+            root.join("config/hosts.conf"),
+            b"other.server:7911 \n121.4.34.71:7911 \n",
+        )
+        .unwrap();
         fs::write(root.join("expansions/extra.cdb"), b"extra cdb").unwrap();
 
         let installed = install(&root).unwrap();
@@ -1744,6 +1889,14 @@ mod tests {
             fs::read(root.join("config/strings.conf")).unwrap(),
             asset(&root, "zh-CN/strings.conf").unwrap()
         );
+        assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            asset(&root, "zh-CN/translation.conf").unwrap()
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("config/hosts.conf")).unwrap(),
+            "121.4.34.71:7911 \nother.server:7911 \n"
+        );
         let banlist = fs::read(root.join("config/lflist.conf")).unwrap();
         assert!(banlist.starts_with(&asset(&root, "lflist.conf").unwrap()));
         assert!(banlist.ends_with(b"!Existing\n999 0\n"));
@@ -1758,6 +1911,10 @@ mod tests {
         assert_eq!(
             fs::read(root.join("config/strings.conf")).unwrap(),
             asset(&root, "ja-JP/strings.conf").unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            asset(&root, "ja-JP/translation.conf").unwrap()
         );
 
         let restored = restore(&root).unwrap();
@@ -1775,6 +1932,10 @@ mod tests {
             b"orig ygopro2 strings"
         );
         assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            b"orig ygopro2 trans"
+        );
+        assert_eq!(
             fs::read(root.join("expansions/extra.cdb")).unwrap(),
             b"extra cdb"
         );
@@ -1782,7 +1943,7 @@ mod tests {
     }
 
     #[test]
-    fn mdpro3_ypk_installs_whitelist_respects_card_language_handles_deleted_ypk_and_restores() {
+    fn mdpro3_ypk_follows_ui_language_updates_hosts_handles_deleted_ypk_and_restores() {
         use std::io::Read;
 
         let root = std::env::temp_dir().join(format!("srvpro-env-mdpro3-{}", Uuid::new_v4()));
@@ -1792,7 +1953,17 @@ mod tests {
         fs::write(root.join("MDPro3.exe"), b"MZ").unwrap();
         fs::write(
             root.join("Data/config.conf"),
-            b"Language->zh-CN\nCardLanguage->ja-JP\n",
+            b"Language->ja-JP\r\nCardLanguage->ja-JP\r\nPrereleaseLanguage->ja-JP\r\nHost->old\r\nPort->706\r\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("Data/hosts.conf"),
+            "706服 koishi.momobako.com 706 \r\n".as_bytes(),
+        )
+        .unwrap();
+        fs::write(
+            root.join("Data/hosts2.conf"),
+            b"KoishiPro_JP jp.example.com 7911 \r\n",
         )
         .unwrap();
         fs::write(root.join("Expansions/user.ypk"), b"player expansion").unwrap();
@@ -1800,26 +1971,46 @@ mod tests {
         let installed = install(&root).unwrap();
         assert!(installed.installed);
         assert_eq!(installed.kind.as_deref(), Some("mdpro3"));
-        let ypk_ja = root.join("Expansions/srvpro-1103-ja-JP.ypk");
-        assert!(ypk_ja.is_file());
+        let ypk_zh = root.join("Expansions/srvpro-1103-zh-CN.ypk");
+        assert!(ypk_zh.is_file());
 
-        // Inspect packed .ypk entries and verify whitelist + ja-JP locale assets.
+        // Data/config.conf and both hosts files are synced on install without duplicating presets.
+        let cfg = fs::read_to_string(root.join("Data/config.conf")).unwrap();
+        assert!(cfg.contains("Language->zh-CN\r\n"));
+        assert!(cfg.contains("CardLanguage->zh-CN\r\n"));
+        assert!(cfg.contains("PrereleaseLanguage->zh-CN\r\n"));
+        assert!(cfg.contains("Host->121.4.34.71\r\n"));
+        assert!(cfg.contains("Port->7911\r\n"));
+        let hosts1 = fs::read_to_string(root.join("Data/hosts.conf")).unwrap();
+        assert_eq!(
+            hosts1,
+            format!(
+                "{MDPRO3_HOST_NAME_ZH} 121.4.34.71 7911 \r\n706服 koishi.momobako.com 706 \r\n"
+            )
+        );
+        let hosts2 = fs::read_to_string(root.join("Data/hosts2.conf")).unwrap();
+        assert_eq!(
+            hosts2,
+            "706_Ladder 121.4.34.71 7911 \r\nKoishiPro_JP jp.example.com 7911 \r\n"
+        );
+
+        // Inspect packed .ypk entries and verify whitelist + zh-CN locale assets.
         {
-            let mut archive = zip::ZipArchive::new(fs::File::open(&ypk_ja).unwrap()).unwrap();
+            let mut archive = zip::ZipArchive::new(fs::File::open(&ypk_zh).unwrap()).unwrap();
             let mut cards = Vec::new();
             archive
                 .by_name("cards.cdb")
                 .unwrap()
                 .read_to_end(&mut cards)
                 .unwrap();
-            assert_eq!(cards, asset(&root, "ja-JP/cards.cdb").unwrap());
+            assert_eq!(cards, asset(&root, "zh-CN/cards.cdb").unwrap());
             let mut strings = Vec::new();
             archive
                 .by_name("strings.conf")
                 .unwrap()
                 .read_to_end(&mut strings)
                 .unwrap();
-            assert_eq!(strings, asset(&root, "ja-JP/strings.conf").unwrap());
+            assert_eq!(strings, asset(&root, "zh-CN/strings.conf").unwrap());
             let mut banlist = Vec::new();
             archive
                 .by_name("lflist.conf")
@@ -1842,17 +2033,29 @@ mod tests {
             assert_eq!(card_entries, 5267);
         }
 
-        // Changing MDPro3 CardLanguage triggers rebuild to en-US and cleans old ja-JP .ypk.
-        fs::write(
-            root.join("Data/config.conf"),
-            b"Language->zh-CN\nCardLanguage->en-US\n",
-        )
-        .unwrap();
-        let config = settings::load(&root).unwrap();
+        // Changing assistant ui.language and server address updates .ypk, config.conf, and overwrites named host entries in place.
+        let mut config = settings::load(&root).unwrap();
+        config.ui.language = "en".into();
+        config.server.game_host = "ladder.example.test".into();
+        config.server.game_port = 7912;
         prepare_launch(&root, &config).unwrap();
         let ypk_en = root.join("Expansions/srvpro-1103-en-US.ypk");
         assert!(ypk_en.is_file());
-        assert!(!ypk_ja.exists());
+        assert!(!ypk_zh.exists());
+        let cfg_en = fs::read_to_string(root.join("Data/config.conf")).unwrap();
+        assert!(cfg_en.contains("Language->en-US\r\n"));
+        assert!(cfg_en.contains("CardLanguage->en-US\r\n"));
+        assert!(cfg_en.contains("PrereleaseLanguage->en-US\r\n"));
+        let hosts1_updated = fs::read_to_string(root.join("Data/hosts.conf")).unwrap();
+        assert_eq!(
+            hosts1_updated,
+            format!("{MDPRO3_HOST_NAME_ZH} ladder.example.test 7912 \r\n706服 koishi.momobako.com 706 \r\n")
+        );
+        let hosts2_updated = fs::read_to_string(root.join("Data/hosts2.conf")).unwrap();
+        assert_eq!(
+            hosts2_updated,
+            "706_Ladder ladder.example.test 7912 \r\nKoishiPro_JP jp.example.com 7911 \r\n"
+        );
 
         // Deleting .ypk in MDPro3 UI is detected as inactive/re-switchable, not stuck dirty.
         fs::remove_file(&ypk_en).unwrap();
@@ -1863,12 +2066,12 @@ mod tests {
 
         let reinstalled = install(&root).unwrap();
         assert!(reinstalled.installed);
-        assert!(ypk_en.is_file());
+        assert!(ypk_zh.is_file());
 
         // Restore removes managed .ypk and keeps unrelated player .ypk intact.
         let restored = restore(&root).unwrap();
         assert!(!restored.installed);
-        assert!(!ypk_en.exists());
+        assert!(!ypk_zh.exists());
         assert!(!state_path(&root).exists());
         assert_eq!(
             fs::read(root.join("Expansions/user.ypk")).unwrap(),
