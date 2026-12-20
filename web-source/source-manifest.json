@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatorVersion": 1,
-  "websiteCommit": "70d75e7aa87a1c04e1e99eb58c722caa92dc32b2",
-  "websiteBaseCommit": "70d75e7aa87a1c04e1e99eb58c722caa92dc32b2",
+  "websiteCommit": "05efbb66d9f253051b8f9974c02ea2e63f37ece1",
+  "websiteBaseCommit": "05efbb66d9f253051b8f9974c02ea2e63f37ece1",
   "sourceFiles": [
     {
       "path": "intro.html",
@@ -16,13 +16,13 @@
     },
     {
       "path": "replays.html",
-      "size": 17971,
-      "sha256": "be93fe0feffaf0b6cf660b6bf9e482f3a6d98dbb0a71dd2a8f15b8d16a684c97"
+      "size": 18016,
+      "sha256": "0fda0e79ed36b29505e62a58ff67185b07b434b4012bebf08edc82aaad460288"
     },
     {
       "path": "ladder.html",
-      "size": 24761,
-      "sha256": "6506ccca8caf37a6ac9152fe173532ce80bae39e8fa9669ee0022937904533bf"
+      "size": 24806,
+      "sha256": "3308a9f34336d8b7d1e00d0ac2bf834fc9ecd34dafff9d97f47c2fed59ce88c4"
     },
     {
       "path": "deck-stats.html",
@@ -61,8 +61,8 @@
     },
     {
       "path": "assets/site-shell.js",
-      "size": 28927,
-      "sha256": "edc603b6cf5933acb659ead0321471ca7c4719a8f089e09d432cc0553a28aa53"
+      "size": 29079,
+      "sha256": "9cd0ec41018be52bc8bc0da965b41a6849cea97f30f7565a6a5395d53efbf1dd"
     },
     {
       "path": "assets/rulings.js",
@@ -72,27 +72,27 @@
     {
       "path": "assets/rulings-manifest.json",
       "size": 505,
-      "sha256": "03a6d4d106c3c9d0c8b570267a001c8d2accd08ee0b2136ba7f91ff43dc0835e"
+      "sha256": "9cdf871c425f210d41b28f22f91784c15364dd5725a59fd35140300c9cc617e6"
     },
     {
       "path": "assets/rulings-zh.json",
-      "size": 101414,
-      "sha256": "33ae10e2a348bbedb30580e52d11ccca6ba77503a2cc0d0c687ff7d365b4f7c0"
+      "size": 114777,
+      "sha256": "b779516adc82b865e2e01d37a182c94dc2c2087ff58027af4e217f1815d5304e"
     },
     {
       "path": "assets/rulings-ja.json",
-      "size": 114170,
-      "sha256": "bb447a28c62f2c7211cdc736a4e516eb55c971cc9af94ec1e4fa52d3143b3411"
+      "size": 128450,
+      "sha256": "f97cdc56a5fb31e405c6abe930f67d5bd639a508c84a10ea224e62c2ece70882"
     },
     {
       "path": "assets/rulings-en.json",
-      "size": 106668,
-      "sha256": "da823807c8df5371999b6d936dfe41019b04a3582e165874dfb0df920be1f491"
+      "size": 119899,
+      "sha256": "faa497c1635f06c083b7646b611bc17dd6763fd0b6b586ae1f1032e77affce85"
     },
     {
       "path": "assets/rulings-ko.json",
-      "size": 111304,
-      "sha256": "84de59350f5c127082f63da29b7f961c6dd07c9ac125f4fcb1219963892decfc"
+      "size": 124912,
+      "sha256": "85442d1a860ea9a70437cdb15e2e27702c10d7805559d1b4f3b5d269195476a3"
     },
     {
       "path": "assets/stats-export.js",
@@ -148,13 +148,13 @@
     },
     {
       "path": "replays.html",
-      "size": 16713,
-      "sha256": "e82a6e9a666028a8a1dcab2b058d48376417f0714a2f6f721d7f1570c5bc4a89"
+      "size": 16758,
+      "sha256": "0011f2d32e7a985262da8d7086d291f7bf9d70e552a74ac9ea6e98d52a60baba"
     },
     {
       "path": "ladder.html",
-      "size": 24558,
-      "sha256": "fbf92096cff2f451011a916c9eb52fc0523a3068b4b23e04418cd39a80744313"
+      "size": 24603,
+      "sha256": "46e39e905b47c24bf3b89f9ef10b1c35141be776e4e0bbf6d602c05175d8d512"
     },
     {
       "path": "deck-stats.html",
@@ -193,8 +193,8 @@
     },
     {
       "path": "site-shell.js",
-      "size": 29236,
-      "sha256": "235ef2b6b62c569166c2a4c2014fe6ea3096ffb30cc76d7927512b7d6f531433"
+      "size": 29388,
+      "sha256": "d56ac1e5cb821dc1b07f63f83eafc1a1b614b8e9fffe28f5e2228a04b0a4649a"
     },
     {
       "path": "rulings.js",
@@ -204,27 +204,27 @@
     {
       "path": "rulings-manifest.json",
       "size": 505,
-      "sha256": "03a6d4d106c3c9d0c8b570267a001c8d2accd08ee0b2136ba7f91ff43dc0835e"
+      "sha256": "9cdf871c425f210d41b28f22f91784c15364dd5725a59fd35140300c9cc617e6"
     },
     {
       "path": "rulings-zh.json",
-      "size": 101414,
-      "sha256": "33ae10e2a348bbedb30580e52d11ccca6ba77503a2cc0d0c687ff7d365b4f7c0"
+      "size": 114777,
+      "sha256": "b779516adc82b865e2e01d37a182c94dc2c2087ff58027af4e217f1815d5304e"
     },
     {
       "path": "rulings-ja.json",
-      "size": 114170,
-      "sha256": "bb447a28c62f2c7211cdc736a4e516eb55c971cc9af94ec1e4fa52d3143b3411"
+      "size": 128450,
+      "sha256": "f97cdc56a5fb31e405c6abe930f67d5bd639a508c84a10ea224e62c2ece70882"
     },
     {
       "path": "rulings-en.json",
-      "size": 106668,
-      "sha256": "da823807c8df5371999b6d936dfe41019b04a3582e165874dfb0df920be1f491"
+      "size": 119899,
+      "sha256": "faa497c1635f06c083b7646b611bc17dd6763fd0b6b586ae1f1032e77affce85"
     },
     {
       "path": "rulings-ko.json",
-      "size": 111304,
-      "sha256": "84de59350f5c127082f63da29b7f961c6dd07c9ac125f4fcb1219963892decfc"
+      "size": 124912,
+      "sha256": "85442d1a860ea9a70437cdb15e2e27702c10d7805559d1b4f3b5d269195476a3"
     },
     {
       "path": "stats-export.js",
