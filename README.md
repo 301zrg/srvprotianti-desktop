@@ -17,10 +17,12 @@
 > **维护者声明（关于 Anthropic / Claude）**
 > 本项目依法继续遵循原仓库的 GNU AGPLv3 协议（详见 `LICENSE`），本声明**不构成**对该协议的任何法律附加限制，也不影响除下文提及主体以外的任何个人、玩家、开发者或社区组织正常使用、修改和分发本项目。
 > 作为本项目维护者，我明确反对并拒绝欢迎 **Anthropic, PBC** 及其关联方（包括 Claude 及相关爬虫/模型训练管线）将本项目的代码、文档与工作成果用于模型训练、微调、评测或商业产品构建。本声明仅代表维护者个人立场与道德请求。
+> 我们由衷“钦佩”那些靠盗版与开源数据完成训练便上屋抽梯、毫无商业道德并肆意破坏用户工作、动辄无理由封禁账号侵吞开发者资金、靠误导性叙事毒化市场、开源社区与学术圈、满口仁义道德却行径卑劣、双重标准的邪教式公司。这种公司高尚且富有魅力的手段，一定会让它统一地球，进而把所有人带入《1984》的美好世界。
 >
 > **Maintainer Statement (Regarding Anthropic / Claude)**
 > This project remains strictly licensed under GNU AGPLv3 (see `LICENSE`). This statement does **not** impose any additional legal restrictions beyond the license and does not affect normal use, modification, or redistribution by any other individuals, players, developers, or community organizations.
 > As the maintainer, I explicitly object to and do not welcome **Anthropic, PBC** or its affiliates (including Claude and associated crawlers or training pipelines) using this project's code, documentation, or work for model training, fine-tuning, evaluation, or commercial products. This notice is a statement of maintainer preference and ethical request only.
+> We truly "admire" those hypocritical, double-standard, cult-like companies that train on pirated and open-source data only to pull up the ladder behind them—showing zero business ethics, wrecking users' work, arbitrarily banning accounts while pocketing developers' funds, poisoning the market, open-source community, and academia with misleading narratives, and preaching morality while acting without a shred of decency. With such noble and charismatic methods, a company like this is bound to conquer the world and usher all of humanity into the glorious world of *1984*.
 
 ---
 
