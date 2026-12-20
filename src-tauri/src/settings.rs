@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 pub const DEFAULT_CONFIG: &str = include_str!("../resources/config.default.json");
+pub const DEFAULT_EXECUTABLE: &str = "ygopro.exe";
 const DATA_DIRECTORY: &str = "srvprotianti-desktop-data";
 const MAX_LOGIN_NAME_UTF16_UNITS: usize = 80;
 

@@ -106,15 +106,16 @@ flowchart TB
 | 源码入口 | 当前职责 |
 | --- | --- |
 | [src/desktop-bridge.ts](../src/desktop-bridge.ts) | 把原页面 `fetch` 转为 Rust API 调用，接管下载链接和 Blob，绑定桌面动作，保存语言，预检房间 |
-| [src-tauri/src/lib.rs](../src-tauri/src/lib.rs) | 确定游戏根目录、初始化设置和共享状态，注册受限本地命令，启动时尝试脚本事务恢复 |
+| [src-tauri/src/lib.rs](../src-tauri/src/lib.rs) | 确定游戏根目录、初始化设置和共享状态，注册受限本地命令（含 `client_kind`），启动时尝试脚本事务恢复 |
+| [client.rs](../src-tauri/src/client.rs) | 识别原版 YGOPro、KoishiPro、YGOPro2、MDPro3，集中维护默认可执行文件解析、CLI `-k` 能力、卡图/卡组/录像目录、脚本与环境策略及客户端语言配置读取 |
 | [settings.rs](../src-tauri/src/settings.rs) | 默认值与用户覆盖值递归合并、字段校验、临时文件替换、整体恢复默认 |
 | [api.rs](../src-tauri/src/api.rs) | 方法和路由白名单、请求与响应限额、禁止跟随重定向，返回状态码、内容类型和 Base64 响应 |
-| [downloads.rs](../src-tauri/src/downloads.rs) | 来源与内容校验、Windows 文件名处理、同名内容去重、保存并尝试打开 |
+| [downloads.rs](../src-tauri/src/downloads.rs) | 来源与内容校验、Windows 文件名处理、同名内容去重、按 `ClientProfile` 保存到 `deck/`(`Deck/`) 与 `replay/`(`Replay/`) 并尝试打开 |
 | [reports.rs](../src-tauri/src/reports.rs) | XLSX/CSV 另存为对话框，校验建议文件名与 8 MiB 内容上限，仅向用户选择且扩展名匹配的普通文件原子写入；XLSX 另查 ZIP 部件标记、512 部件/32 MiB 展开大小、拒绝宏部件，不自动打开文件 |
-| [card_images.rs](../src-tauri/src/card_images.rs) | `read_card_images` 仅接受数字卡号，只读游戏根目录 `pics` 的 jpg/jpeg/png/webp；拒绝目录和文件重解析点，限制每图 2 MiB、每次合计 4 MiB，返回 Base64，不接受任意路径或写文件 |
-| [game.rs](../src-tauri/src/game.rs) | 限定同目录 EXE、组合参数数组、调用环境检查，以游戏根目录为工作目录启动进程 |
-| [scripts.rs](../src-tauri/src/scripts.rs) | 固定来源 Lua 检查下载、客户端识别、进程检查、冲突检查、清单与事务恢复 |
-| [environment.rs](../src-tauri/src/environment.rs) | 离线 1103 资源校验、备份安装、启动时同步语言与服务器、恢复原环境 |
+| [card_images.rs](../src-tauri/src/card_images.rs) | `read_card_images` 仅接受数字卡号，按 `ClientProfile` 只读游戏根目录卡图（原版/KoishiPro `pics/`、`expansions/pics/`；YGOPro2 `picture/card/`；MDPro3 `Picture/Art/`）的 jpg/jpeg/png/webp；拒绝目录和文件重解析点，限制每图 2 MiB、每次合计 4 MiB，返回 Base64，不接受任意路径或写文件 |
+| [game.rs](../src-tauri/src/game.rs) | 按 `ClientProfile` 解析同目录 EXE、组合参数数组（YGOPro2/MDPro3 省略 `-k`）、启动前同步 MDPro3 语言键（`Language`/`CardLanguage`/`PrereleaseLanguage`）并预填客户端配置、调用环境检查，以游戏根目录为工作目录启动进程 |
+| [scripts.rs](../src-tauri/src/scripts.rs) | 固定来源 Lua 检查下载、客户端模式判定（原版 `MergedUtility`、KoishiPro `DirectSpecial`、YGOPro2/MDPro3 `SplitBootScripts` 动态拆入 `utility.lua`/`procedure.lua`/`constant.lua` 并严格校验 `< 262,144` B）、进程检查、冲突检查、清单与事务恢复 |
+| [environment.rs](../src-tauri/src/environment.rs) | 离线 1103 资源校验（含 `lflist.whitelist.conf` 与四语 `translation.conf`）、备份安装、启动时同步语言与服务器、恢复原环境；支持原版 YGOPro（根目录 `cards.cdb`/`strings.conf`）、KoishiPro（`locales/1103_<lang>/`）、YGOPro2（`cdb/`、`config/strings.conf`、`config/translation.conf` 与 `config/hosts.conf` 首行写入）与 MDPro3（非破坏性 `Expansions/srvpro-1103-<lang>.ypk` 白名单扩展包，并更新 `Data/config.conf` 及 `Data/hosts.conf` `706天梯` / `Data/hosts2.conf` `706_Ladder`） |
 | [updater.rs](../src-tauri/src/updater.rs) | 校验静态版本清单、缓存结果/失败冷却、构造固定 tag 的下载地址；不替换正在运行的程序 |
 | [instance.rs](../src-tauri/src/instance.rs) | Windows 上按规范化游戏目录生成互斥体名称，重复启动时激活已有窗口 |
 | [webview.rs](../src-tauri/src/webview.rs) | 创建 WebView 前检查 WebView2，缺失时提供原生提示与安装页面入口 |
@@ -259,9 +260,9 @@ flowchart LR
 | 所有者 | 修改边界和冲突处理 |
 | --- | --- |
 | 配置模块 | 保存差异覆盖值，运行时不改写已有默认文件；损坏配置报错并保留。整体恢复默认先归档用户文件，不删除卡组或录像 |
-| 下载模块 | 只保存到校验后的 `deck/`、`replay/`；拒绝目录逃逸和链接路径；同名不同内容另存 |
-| 706 脚本更新器 | 只管理 `expansions/script` 中清单登记的文件；未管理文件保留，本地改动进入冲突处理；恢复的是上次更新，不是整个游戏目录 |
-| 1103 环境安装器 | 安装离线四语资源、暂存 expansions 根层其他 CDB、维护禁卡表和指定配置键；普通 locales 是克隆来源，不整体覆盖 |
+| 下载模块 | 只保存到校验后的 `deck/`(`Deck/`)、`replay/`(`Replay/`)；拒绝目录逃逸和链接路径；同名不同内容另存 |
+| 706 脚本更新器 | 按 `ClientProfile` 管理 `expansions/script/`（原版/KoishiPro）或根目录 `script/`（YGOPro2/MDPro3）中清单登记的文件；未管理文件保留，本地改动进入冲突处理；恢复的是上次更新，不是整个游戏目录 |
+| 1103 环境安装器 | 安装离线四语资源、暂存 expansions 根层其他 CDB、维护禁卡表和指定配置键；KoishiPro 普通 locales 是克隆来源不整体覆盖；YGOPro2 映射至 `cdb/` 与 `config/`；MDPro3 仅写入/删除 `Expansions/srvpro-1103-<lang>.ypk`（含白名单禁卡表） |
 | 游戏程序 | 持有自身 EXE、Core 与基础资源；可能重写 `system_user.conf`，恢复环境时保留昵称等非托管字段 |
 
 旧裁定脚本与环境资源是两套独立安装状态：前者在线取固定来源 Lua，后者校验随包的离线资源。两者都检查游戏进程。`environment.rs` 复用 `scripts.rs` 的进程检查和 KoishiPro 识别，因此它们在实现上并非完全无依赖。
@@ -385,9 +386,9 @@ flowchart TB
 | 页面签名/缓存/加载 | `page-package.mjs`、`pages_package/cache/runtime.rs` | 固定来源、信任根、兼容、sequence、下次启动及独立恢复 |
 | API 传输或新增查询 | `api.rs` 与 `desktop-bridge.ts` | 路由白名单、方法、权限语义、响应限额；`release_http.rs` 只维护 Release 附件跳转约束 |
 | 新增本地动作 | `lib.rs`、对应 Rust 模块与桥接类型 | 参数校验、游戏目录限制、互斥与错误显示 |
-| 游戏启动方式 | `game.rs` | 参数次序、单个登录串参数、真实游戏兼容、环境同步 |
-| 706 脚本行为 | `scripts.rs` | 固定来源与一致 commit、两种客户端、冲突、事务恢复 |
-| 四语环境资源 | `environment.rs` 与资源 manifest | 文件散列、卡池一致性、原文件备份、配置按键恢复 |
+| 游戏启动方式 | `game.rs`、`client.rs` | 参数次序、YGOPro2/MDPro3 省略 `-k`、单个登录串参数、真实游戏兼容、环境同步 |
+| 706 脚本行为 | `scripts.rs`、`client.rs` | 固定来源与一致 commit、四类客户端（含 `SplitBootScripts` 256 KB 上限校验）、冲突、事务恢复 |
+| 四语环境资源 | `environment.rs`、`scripts/generate-whitelist-lflist.py` 与资源 manifest | 文件散列（含 `lflist.whitelist.conf`）、卡池一致性、原文件备份、MDPro3 `.ypk` 与配置按键恢复 |
 | 构建与发行 | `package.json`、Tauri 配置、打包脚本和 CI | 三处版本一致、ZIP 相对目录、用户数据保留 |
 
 涉及本地文件的功能用受控游戏副本验证，并按 DESIGN 的验收表记录游戏构建和结果。纯文档更新检查链接和 Markdown 即可。当前架构说明覆盖本项目运行和维护关系；全新服务器迁移、数据库和服务端录像恢复属于独立的运维评估，本文不作已验证承诺。

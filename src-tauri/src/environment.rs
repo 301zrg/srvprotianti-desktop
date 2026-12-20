@@ -1,9 +1,16 @@
+use crate::client::{self, ClientKind};
 use crate::{game, scripts, settings};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::{Cursor, Write};
 use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
+
+const MDPRO3_YPK_PREFIX: &str = "srvpro-1103-";
+const MDPRO3_YPK_SUFFIX: &str = ".ypk";
+const MDPRO3_HOST_NAME_ZH: &str = "706天梯";
+const MDPRO3_HOST_NAME_GLOBAL: &str = "706_Ladder";
 
 const REVISION: &str = "1103-201103-v7";
 /// Older installed revisions this build upgrades in place.
@@ -84,6 +91,8 @@ pub struct StateView {
     revision: Option<String>,
     kind: Option<String>,
     needs_recovery: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    client_kind: Option<ClientKind>,
 }
 
 fn state_path(root: &Path) -> PathBuf {
@@ -168,6 +177,114 @@ fn with_ladder_server(original: &[u8], host: &str, port: u16) -> Result<String, 
     Ok(updated)
 }
 
+/// Inserts the configured game host:port as line 0 of YGOPro2 config/hosts.conf without duplicating it.
+fn with_ygopro2_ladder_host(original: &[u8], host: &str, port: u16) -> Result<String, String> {
+    let text = std::str::from_utf8(original).map_err(|_| "hosts.conf is not UTF-8")?;
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let addr = format!("{host}:{port}");
+    let addr_prefix = format!("{addr} ");
+    let mut lines = vec![addr_prefix.clone()];
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed == addr || line.starts_with(&addr_prefix) {
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    let mut updated = lines.join(newline);
+    updated.push_str(newline);
+    Ok(updated)
+}
+
+/// Replaces or inserts a single named preset line in MDPro3 Data/hosts.conf or Data/hosts2.conf.
+fn with_mdpro3_named_host(
+    original: &[u8],
+    entry_name: &str,
+    host: &str,
+    port: u16,
+) -> Result<String, String> {
+    let text = std::str::from_utf8(original).map_err(|_| "hosts.conf is not UTF-8")?;
+    let newline = if text.contains("\r\n") || text.is_empty() {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let replacement = format!("{entry_name} {host} {port} ");
+    let mut replaced = false;
+    let mut lines = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.split(' ').next() == Some(entry_name) {
+            if !replaced {
+                lines.push(replacement.clone());
+                replaced = true;
+            }
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    if !replaced {
+        lines.insert(0, replacement);
+    }
+    let mut updated = lines.join(newline);
+    if !updated.is_empty() {
+        updated.push_str(newline);
+    }
+    Ok(updated)
+}
+
+fn sync_ygopro2_hosts(root: &Path, config: &settings::Settings) -> Result<(), String> {
+    let path = checked_path(root, "config/hosts.conf")?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let original = read_if_exists(&path)?.unwrap_or_default();
+    let updated =
+        with_ygopro2_ladder_host(&original, &config.server.game_host, config.server.game_port)?;
+    if updated.as_bytes() != original.as_slice() {
+        settings::atomic_write(&path, updated.as_bytes())?;
+    }
+    Ok(())
+}
+
+fn sync_mdpro3_config_and_hosts(root: &Path, config: &settings::Settings) -> Result<(), String> {
+    let locale = resolve_locale(config.ui.language.as_str())?;
+    let config_path = checked_path(root, "Data/config.conf")?;
+    if config_path.is_file() {
+        game::update_arrow_config(
+            &config_path,
+            &[
+                ("Language", locale.to_string()),
+                ("CardLanguage", locale.to_string()),
+                ("PrereleaseLanguage", locale.to_string()),
+                ("Host", config.server.game_host.clone()),
+                ("Port", config.server.game_port.to_string()),
+            ],
+        );
+    }
+    for (relative, entry_name) in [
+        ("Data/hosts.conf", MDPRO3_HOST_NAME_ZH),
+        ("Data/hosts2.conf", MDPRO3_HOST_NAME_GLOBAL),
+    ] {
+        let path = checked_path(root, relative)?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let original = read_if_exists(&path)?.unwrap_or_default();
+        let updated = with_mdpro3_named_host(
+            &original,
+            entry_name,
+            &config.server.game_host,
+            config.server.game_port,
+        )?;
+        if updated.as_bytes() != original.as_slice() {
+            settings::atomic_write(&path, updated.as_bytes())?;
+        }
+    }
+    Ok(())
+}
+
 fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, String> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
@@ -200,23 +317,79 @@ fn load_state(root: &Path) -> Result<Option<InstallState>, String> {
     Ok(Some(state))
 }
 
+fn mdpro3_ypk_missing(root: &Path, state: &InstallState) -> Result<bool, String> {
+    if state.kind != "mdpro3" || state.phase != "active" {
+        return Ok(false);
+    }
+    let managed_entries: Vec<&Entry> = state
+        .entries
+        .iter()
+        .filter(|entry| entry.managed_sha256.is_some())
+        .collect();
+    if managed_entries.is_empty() {
+        return Ok(true);
+    }
+    for entry in managed_entries {
+        if !checked_path(root, &entry.path)?.exists() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub fn detected_client_kind(root: &Path) -> ClientKind {
+    if let Ok(config) = settings::load(root) {
+        if let Ok(executable) = game::executable(root, &config) {
+            return client::detect_client_with_executable(root, &executable);
+        }
+    }
+    client::detect_client(root)
+}
+
 pub fn state(root: &Path) -> Result<StateView, String> {
     let state = load_state(root)?;
+    let mdpro3_missing = match &state {
+        Some(value) => mdpro3_ypk_missing(root, value)?,
+        None => false,
+    };
     Ok(StateView {
-        installed: state.as_ref().is_some_and(|value| value.phase == "active"),
+        installed: state
+            .as_ref()
+            .is_some_and(|value| value.phase == "active" && !mdpro3_missing),
         revision: state.as_ref().map(|value| value.revision.clone()),
         kind: state.as_ref().map(|value| value.kind.clone()),
         needs_recovery: state.as_ref().is_some_and(|value| value.phase != "active"),
+        client_kind: Some(detected_client_kind(root)),
     })
+}
+
+fn game_running(root: &Path, config: &settings::Settings) -> bool {
+    let executable = client::resolve_executable_name(root, &config.game.executable);
+    scripts::game_running(root, &executable)
 }
 
 fn ensure_stopped(root: &Path) -> Result<settings::Settings, String> {
     let config = settings::load(root)?;
     game::executable(root, &config)?;
-    if scripts::game_running(root, &config.game.executable) {
+    if game_running(root, &config) {
         return Err("Close the game before changing the 1103 environment".into());
     }
     Ok(config)
+}
+
+fn detect_environment_kind(
+    root: &Path,
+    config: &settings::Settings,
+) -> Result<&'static str, String> {
+    let executable = game::executable(root, config)?;
+    Ok(
+        match client::detect_client_with_executable(root, &executable) {
+            ClientKind::VanillaYgoPro => "ygopro",
+            ClientKind::KoishiPro => "koishipro",
+            ClientKind::YgoPro2 => "ygopro2",
+            ClientKind::MdPro3 => "mdpro3",
+        },
+    )
 }
 
 fn asset(root: &Path, name: &str) -> Result<Vec<u8>, String> {
@@ -250,10 +423,15 @@ fn verified_assets(root: &Path) -> Result<(), String> {
     if manifest["banlistSha256"].as_str() != Some(hash(&banlist).as_str()) {
         return Err("Bundled banlist failed integrity check".into());
     }
+    let whitelist = asset(root, "lflist.whitelist.conf")?;
+    if manifest["whitelistBanlistSha256"].as_str() != Some(hash(&whitelist).as_str()) {
+        return Err("Bundled whitelist banlist failed integrity check".into());
+    }
     for (_, locale) in LANGUAGES {
         for (name, key) in [
             ("cards.cdb", "cardsSha256"),
             ("strings.conf", "stringsSha256"),
+            ("translation.conf", "translationSha256"),
         ] {
             let bytes = asset(root, &format!("{locale}/{name}"))?;
             if manifest["locales"][locale][key].as_str() != Some(hash(&bytes).as_str()) {
@@ -531,8 +709,99 @@ fn restored_config_file(
     }
 }
 
-fn ensure_banlist(root: &Path, state: &mut InstallState) -> Result<(), String> {
-    let relative = "expansions/lflist.conf";
+fn resolve_locale(language: &str) -> Result<&'static str, String> {
+    LANGUAGES
+        .iter()
+        .find(|(code, _)| *code == language)
+        .map(|(_, locale)| *locale)
+        .ok_or_else(|| "Unsupported resource language".into())
+}
+
+fn resolve_mdpro3_locale(config: &settings::Settings) -> Result<&'static str, String> {
+    resolve_locale(config.ui.language.as_str())
+}
+
+fn mdpro3_ypk_relative(locale: &str) -> String {
+    format!("Expansions/{MDPRO3_YPK_PREFIX}{locale}{MDPRO3_YPK_SUFFIX}")
+}
+
+fn is_mdpro3_managed_ypk_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.starts_with(MDPRO3_YPK_PREFIX) && lower.ends_with(MDPRO3_YPK_SUFFIX)
+}
+
+fn build_mdpro3_ypk(root: &Path, locale: &str) -> Result<Vec<u8>, String> {
+    let cards = asset(root, &format!("{locale}/cards.cdb"))?;
+    let strings = asset(root, &format!("{locale}/strings.conf"))?;
+    let banlist = asset(root, "lflist.whitelist.conf")?;
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::FileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .last_modified_time(zip::DateTime::default());
+    for (name, bytes) in [
+        ("cards.cdb", cards.as_slice()),
+        ("strings.conf", strings.as_slice()),
+        ("lflist.conf", banlist.as_slice()),
+    ] {
+        writer
+            .start_file(name, options)
+            .map_err(|error| format!("Cannot pack {name} into MDPro3 .ypk: {error}"))?;
+        writer
+            .write_all(bytes)
+            .map_err(|error| format!("Cannot write {name} into MDPro3 .ypk: {error}"))?;
+    }
+    let cursor = writer
+        .finish()
+        .map_err(|error| format!("Cannot finalize MDPro3 .ypk: {error}"))?;
+    Ok(cursor.into_inner())
+}
+
+fn remove_other_mdpro3_ypks(
+    root: &Path,
+    state: &mut InstallState,
+    keep_relative: Option<&str>,
+) -> Result<(), String> {
+    let expansions = checked_path(root, "Expansions")?;
+    if !expansions.exists() {
+        return Ok(());
+    }
+    for item in fs::read_dir(&expansions).map_err(|error| error.to_string())? {
+        let item = item.map_err(|error| error.to_string())?;
+        let name = item.file_name().to_string_lossy().into_owned();
+        if !is_mdpro3_managed_ypk_name(&name) {
+            continue;
+        }
+        let relative = format!("Expansions/{name}");
+        if keep_relative.is_some_and(|keep| keep.eq_ignore_ascii_case(&relative)) {
+            continue;
+        }
+        let path = checked_path(root, &relative)?;
+        if path.exists() {
+            fs::remove_file(&path).map_err(|error| format!("Cannot remove {relative}: {error}"))?;
+        }
+        state.entries.retain(|entry| {
+            !entry.path.eq_ignore_ascii_case(&relative) || entry.original_sha256.is_some()
+        });
+    }
+    save_state(root, state)
+}
+
+fn install_mdpro3(
+    root: &Path,
+    state: &mut InstallState,
+    config: &settings::Settings,
+) -> Result<(), String> {
+    let locale = resolve_mdpro3_locale(config)?;
+    sync_mdpro3_config_and_hosts(root, config)?;
+    let relative = mdpro3_ypk_relative(locale);
+    let expansions = checked_path(root, "Expansions")?;
+    fs::create_dir_all(&expansions).map_err(|error| error.to_string())?;
+    remove_other_mdpro3_ypks(root, state, Some(&relative))?;
+    let ypk = build_mdpro3_ypk(root, locale)?;
+    put(root, state, &relative, &ypk)
+}
+
+fn ensure_banlist_at(root: &Path, state: &mut InstallState, relative: &str) -> Result<(), String> {
     let existing = if let Some(entry) = state.entries.iter().find(|entry| entry.path == relative) {
         if entry.original_sha256.is_some() {
             fs::read(checked_path(&backup_root(root, state)?, relative)?)
@@ -552,6 +821,15 @@ fn ensure_banlist(root: &Path, state: &mut InstallState) -> Result<(), String> {
     }
     result.extend_from_slice(&existing);
     put(root, state, relative, &result)
+}
+
+fn ensure_banlist(root: &Path, state: &mut InstallState) -> Result<(), String> {
+    let relative = if state.kind == "ygopro2" {
+        "config/lflist.conf"
+    } else {
+        "expansions/lflist.conf"
+    };
+    ensure_banlist_at(root, state, relative)
 }
 
 fn install_koishi(
@@ -602,17 +880,41 @@ fn apply_locale_and_config(
     state: &mut InstallState,
     config: &settings::Settings,
 ) -> Result<(), String> {
-    let locale = LANGUAGES
-        .iter()
-        .find(|(language, _)| *language == config.ui.language.as_str())
-        .map(|(_, locale)| *locale)
-        .ok_or("Unsupported resource language")?;
+    let locale = resolve_locale(config.ui.language.as_str())?;
+    if state.kind == "ygopro2" {
+        put(
+            root,
+            state,
+            "cdb/cards.cdb",
+            &asset(root, &format!("{locale}/cards.cdb"))?,
+        )?;
+        put(
+            root,
+            state,
+            "config/strings.conf",
+            &asset(root, &format!("{locale}/strings.conf"))?,
+        )?;
+        put(
+            root,
+            state,
+            "config/translation.conf",
+            &asset(root, &format!("{locale}/translation.conf"))?,
+        )?;
+        sync_ygopro2_hosts(root, config)?;
+        return Ok(());
+    }
     if state.kind == "ygopro" {
         put(
             root,
             state,
             "cards.cdb",
             &asset(root, &format!("{locale}/cards.cdb"))?,
+        )?;
+        put(
+            root,
+            state,
+            "strings.conf",
+            &asset(root, &format!("{locale}/strings.conf"))?,
         )?;
     }
     let relative = "system_user.conf";
@@ -705,22 +1007,29 @@ fn migrate(
 pub fn install(root: &Path) -> Result<StateView, String> {
     let config = ensure_stopped(root)?;
     verified_assets(root)?;
-    let kind = if scripts::is_koishipro(root)? {
-        "koishipro"
-    } else {
-        "ygopro"
-    };
+    let kind = detect_environment_kind(root, &config)?;
     let mut state = if let Some(mut state) = load_state(root)? {
         if state.phase != "active" || state.kind != kind {
             return Err("Environment needs recovery or the game executable changed".into());
         }
-        migrate(root, &mut state, PREVIOUS_REPLACEMENTS, &|| {
-            scripts::game_running(root, &config.game.executable)
-        })?;
-        for entry in &state.entries {
-            verify_managed(root, entry)?;
+        if kind == "mdpro3" && mdpro3_ypk_missing(root, &state)? {
+            InstallState {
+                schema_version: 1,
+                revision: REVISION.into(),
+                kind: kind.into(),
+                backup_id: Uuid::new_v4().to_string(),
+                phase: "installing".into(),
+                entries: Vec::new(),
+            }
+        } else {
+            migrate(root, &mut state, PREVIOUS_REPLACEMENTS, &|| {
+                game_running(root, &config)
+            })?;
+            for entry in &state.entries {
+                verify_managed(root, entry)?;
+            }
+            state
         }
-        state
     } else {
         InstallState {
             schema_version: 1,
@@ -734,12 +1043,16 @@ pub fn install(root: &Path) -> Result<StateView, String> {
     state.phase = "installing".into();
     save_state(root, &state)?;
     let result = (|| {
-        stage_expansion_databases(root, &mut state)?;
-        if kind == "koishipro" {
-            install_koishi(root, &mut state, &config)?;
+        if kind == "mdpro3" {
+            install_mdpro3(root, &mut state, &config)?;
+        } else {
+            stage_expansion_databases(root, &mut state)?;
+            if kind == "koishipro" {
+                install_koishi(root, &mut state, &config)?;
+            }
+            ensure_banlist(root, &mut state)?;
+            apply_locale_and_config(root, &mut state, &config)?;
         }
-        ensure_banlist(root, &mut state)?;
-        apply_locale_and_config(root, &mut state, &config)?;
         state.phase = "active".into();
         save_state(root, &state)
     })();
@@ -767,9 +1080,14 @@ fn restore_inner(root: &Path, state: &mut InstallState) -> Result<(), String> {
     // Check immutable resources before touching any target. The game's mutable
     // configuration was merged above so unrelated player settings survive.
     for entry in &state.entries {
-        if entry.path != "system_user.conf" {
-            verify_recoverable(root, entry)?;
+        if entry.path == "system_user.conf" {
+            continue;
         }
+        if state.kind == "mdpro3" && !checked_path(root, &entry.path)?.exists() {
+            // Players can remove Expansions/srvpro-1103-*.ypk from MDPro3's UI.
+            continue;
+        }
+        verify_recoverable(root, entry)?;
     }
     for entry in state.entries.iter().rev() {
         let path = checked_path(root, &entry.path)?;
@@ -801,6 +1119,9 @@ fn restore_inner(root: &Path, state: &mut InstallState) -> Result<(), String> {
             fs::remove_file(&path).map_err(|error| error.to_string())?;
         }
     }
+    if state.kind == "mdpro3" {
+        remove_other_mdpro3_ypks(root, state, None)?;
+    }
     for (_, locale) in LANGUAGES {
         let directory = checked_path(root, &format!("locales/1103_{locale}"))?;
         if directory.exists() {
@@ -827,32 +1148,78 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
     if state.phase != "active" {
         return Err("The 1103 environment needs recovery. Close the game, then use Settings > Restore original environment before launching".into());
     }
+    if state.kind == "mdpro3" && mdpro3_ypk_missing(root, &state)? {
+        // The player deleted the expansion inside MDPro3; treat as inactive instead of blocking launch.
+        return Ok(());
+    }
     migrate(root, &mut state, PREVIOUS_REPLACEMENTS, &|| {
-        scripts::game_running(root, &config.game.executable)
+        game_running(root, config)
     })?;
     verified_assets(root)?;
     for entry in &state.entries {
         verify_managed(root, entry)?;
     }
+    if state.kind == "mdpro3" {
+        sync_mdpro3_config_and_hosts(root, config)?;
+        let locale = resolve_mdpro3_locale(config)?;
+        let expected_rel = mdpro3_ypk_relative(locale);
+        let expected_ypk = build_mdpro3_ypk(root, locale)?;
+        let current = read_if_exists(&checked_path(root, &expected_rel)?)?;
+        if current.as_deref() == Some(expected_ypk.as_slice()) {
+            return Ok(());
+        }
+        if game_running(root, config) {
+            return Err(
+                "Close the running game before changing 1103 language or server resources".into(),
+            );
+        }
+        state.phase = "installing".into();
+        save_state(root, &state)?;
+        let result = (|| {
+            install_mdpro3(root, &mut state, config)?;
+            state.phase = "active".into();
+            save_state(root, &state)
+        })();
+        if let Err(error) = result {
+            let recovery = restore_inner(root, &mut state);
+            return Err(match recovery {
+                Ok(()) => format!("Environment update rolled back: {error}"),
+                Err(failure) => {
+                    format!("Environment update failed: {error}; recovery needed: {failure}")
+                }
+            });
+        }
+        return Ok(());
+    }
     // A live game may read the same files; launch without rewriting only when the
     // selected language and server are already synchronized.
-    let locale = LANGUAGES
-        .iter()
-        .find(|(language, _)| *language == config.ui.language.as_str())
-        .map(|(_, locale)| *locale)
-        .ok_or("Unsupported resource language")?;
-    let old_config = read_if_exists(&checked_path(root, "system_user.conf")?)?.unwrap_or_default();
-    let mut updates = vec![
-        ("use_lflist", "1".to_string()),
-        ("default_lflist", "0".to_string()),
-    ];
-    if state.kind == "koishipro" {
-        updates.push(("locale", format!("1103_{locale}")));
-    }
-    let mut needs_sync = config_values(&old_config, &updates)? != old_config;
-    if state.kind == "ygopro" {
-        needs_sync |= read_if_exists(&checked_path(root, "cards.cdb")?)?
+    let locale = resolve_locale(config.ui.language.as_str())?;
+    let mut needs_sync = false;
+    if state.kind == "ygopro2" {
+        sync_ygopro2_hosts(root, config)?;
+        needs_sync |= read_if_exists(&checked_path(root, "cdb/cards.cdb")?)?
             != Some(asset(root, &format!("{locale}/cards.cdb"))?);
+        needs_sync |= read_if_exists(&checked_path(root, "config/strings.conf")?)?
+            != Some(asset(root, &format!("{locale}/strings.conf"))?);
+        needs_sync |= read_if_exists(&checked_path(root, "config/translation.conf")?)?
+            != Some(asset(root, &format!("{locale}/translation.conf"))?);
+    } else {
+        let old_config =
+            read_if_exists(&checked_path(root, "system_user.conf")?)?.unwrap_or_default();
+        let mut updates = vec![
+            ("use_lflist", "1".to_string()),
+            ("default_lflist", "0".to_string()),
+        ];
+        if state.kind == "koishipro" {
+            updates.push(("locale", format!("1103_{locale}")));
+        }
+        needs_sync |= config_values(&old_config, &updates)? != old_config;
+        if state.kind == "ygopro" {
+            needs_sync |= read_if_exists(&checked_path(root, "cards.cdb")?)?
+                != Some(asset(root, &format!("{locale}/cards.cdb"))?);
+            needs_sync |= read_if_exists(&checked_path(root, "strings.conf")?)?
+                != Some(asset(root, &format!("{locale}/strings.conf"))?);
+        }
     }
     let expansion_dir = checked_path(root, "expansions")?;
     if expansion_dir.exists() {
@@ -881,7 +1248,7 @@ pub fn prepare_launch(root: &Path, config: &settings::Settings) -> Result<(), St
     if !needs_sync {
         return Ok(());
     }
-    if scripts::game_running(root, &config.game.executable) {
+    if game_running(root, config) {
         return Err(
             "Close the running game before changing 1103 language or server resources".into(),
         );
@@ -971,6 +1338,7 @@ mod tests {
         )
         .unwrap();
         fs::write(root.join("cards.cdb"), b"original root database").unwrap();
+        fs::write(root.join("strings.conf"), b"original root strings").unwrap();
         fs::write(
             root.join("system_user.conf"),
             b"sound = 1\nlocale = zh-CN\n",
@@ -1001,6 +1369,10 @@ mod tests {
             fs::read(root.join("cards.cdb")).unwrap(),
             asset(&root, "zh-CN/cards.cdb").unwrap()
         );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            asset(&root, "zh-CN/strings.conf").unwrap()
+        );
         let installed_banlist = fs::read(root.join("expansions/lflist.conf")).unwrap();
         assert!(installed_banlist.starts_with(&asset(&root, "lflist.conf").unwrap()));
         assert!(installed_banlist.ends_with(b"!Other list\n123 0\n"));
@@ -1010,11 +1382,19 @@ mod tests {
             fs::read(root.join("cards.cdb")).unwrap(),
             asset(&root, "ja-JP/cards.cdb").unwrap()
         );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            asset(&root, "ja-JP/strings.conf").unwrap()
+        );
         assert!(!prepare_launch(&root, &config).is_err());
         restore(&root).unwrap();
         assert_eq!(
             fs::read(root.join("cards.cdb")).unwrap(),
             b"original root database"
+        );
+        assert_eq!(
+            fs::read(root.join("strings.conf")).unwrap(),
+            b"original root strings"
         );
         assert_eq!(
             fs::read(root.join("expansions/extra.cdb")).unwrap(),
@@ -1474,6 +1854,243 @@ mod tests {
         assert!(load_state(&root).is_err());
         assert!(restore(&root).is_err());
         assert!(state_path(&root).exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn ygopro2_environment_maps_cdb_and_config_paths_and_restores_originals() {
+        let root = std::env::temp_dir().join(format!("srvpro-env-ygopro2-{}", Uuid::new_v4()));
+        fs::create_dir_all(root.join("YGOPro2_Data")).unwrap();
+        fs::create_dir_all(root.join("cdb")).unwrap();
+        fs::create_dir_all(root.join("config")).unwrap();
+        fs::create_dir_all(root.join("expansions")).unwrap();
+        fs::write(root.join("YGOPro2.exe"), b"MZ").unwrap();
+        fs::write(root.join("cdb/cards.cdb"), b"orig ygopro2 cdb").unwrap();
+        fs::write(root.join("config/lflist.conf"), b"!Existing\n999 0\n").unwrap();
+        fs::write(root.join("config/strings.conf"), b"orig ygopro2 strings").unwrap();
+        fs::write(root.join("config/translation.conf"), b"orig ygopro2 trans").unwrap();
+        fs::write(
+            root.join("config/hosts.conf"),
+            b"other.server:7911 \n121.4.34.71:7911 \n",
+        )
+        .unwrap();
+        fs::write(root.join("expansions/extra.cdb"), b"extra cdb").unwrap();
+
+        let installed = install(&root).unwrap();
+        assert!(installed.installed);
+        assert_eq!(installed.kind.as_deref(), Some("ygopro2"));
+        assert!(!root.join("system_user.conf").exists());
+        assert!(!root.join("expansions/extra.cdb").exists());
+        assert_eq!(
+            fs::read(root.join("cdb/cards.cdb")).unwrap(),
+            asset(&root, "zh-CN/cards.cdb").unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("config/strings.conf")).unwrap(),
+            asset(&root, "zh-CN/strings.conf").unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            asset(&root, "zh-CN/translation.conf").unwrap()
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("config/hosts.conf")).unwrap(),
+            "121.4.34.71:7911 \nother.server:7911 \n"
+        );
+        let banlist = fs::read(root.join("config/lflist.conf")).unwrap();
+        assert!(banlist.starts_with(&asset(&root, "lflist.conf").unwrap()));
+        assert!(banlist.ends_with(b"!Existing\n999 0\n"));
+
+        let mut config = settings::load(&root).unwrap();
+        config.ui.language = "ja".into();
+        prepare_launch(&root, &config).unwrap();
+        assert_eq!(
+            fs::read(root.join("cdb/cards.cdb")).unwrap(),
+            asset(&root, "ja-JP/cards.cdb").unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("config/strings.conf")).unwrap(),
+            asset(&root, "ja-JP/strings.conf").unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            asset(&root, "ja-JP/translation.conf").unwrap()
+        );
+
+        let restored = restore(&root).unwrap();
+        assert!(!restored.installed);
+        assert_eq!(
+            fs::read(root.join("cdb/cards.cdb")).unwrap(),
+            b"orig ygopro2 cdb"
+        );
+        assert_eq!(
+            fs::read(root.join("config/lflist.conf")).unwrap(),
+            b"!Existing\n999 0\n"
+        );
+        assert_eq!(
+            fs::read(root.join("config/strings.conf")).unwrap(),
+            b"orig ygopro2 strings"
+        );
+        assert_eq!(
+            fs::read(root.join("config/translation.conf")).unwrap(),
+            b"orig ygopro2 trans"
+        );
+        assert_eq!(
+            fs::read(root.join("expansions/extra.cdb")).unwrap(),
+            b"extra cdb"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn mdpro3_ypk_follows_ui_language_updates_hosts_handles_deleted_ypk_and_restores() {
+        use std::io::Read;
+
+        let root = std::env::temp_dir().join(format!("srvpro-env-mdpro3-{}", Uuid::new_v4()));
+        fs::create_dir_all(root.join("MDPro3_Data")).unwrap();
+        fs::create_dir_all(root.join("Data")).unwrap();
+        fs::create_dir_all(root.join("Expansions")).unwrap();
+        fs::write(root.join("MDPro3.exe"), b"MZ").unwrap();
+        fs::write(
+            root.join("Data/config.conf"),
+            b"Language->ja-JP\r\nCardLanguage->ja-JP\r\nPrereleaseLanguage->ja-JP\r\nHost->old\r\nPort->706\r\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("Data/hosts.conf"),
+            "706服 koishi.momobako.com 706 \r\n".as_bytes(),
+        )
+        .unwrap();
+        fs::write(
+            root.join("Data/hosts2.conf"),
+            b"KoishiPro_JP jp.example.com 7911 \r\n",
+        )
+        .unwrap();
+        fs::write(root.join("Expansions/user.ypk"), b"player expansion").unwrap();
+
+        let installed = install(&root).unwrap();
+        assert!(installed.installed);
+        assert_eq!(installed.kind.as_deref(), Some("mdpro3"));
+        let ypk_zh = root.join("Expansions/srvpro-1103-zh-CN.ypk");
+        assert!(ypk_zh.is_file());
+
+        // Data/config.conf and both hosts files are synced on install without duplicating presets.
+        let cfg = fs::read_to_string(root.join("Data/config.conf")).unwrap();
+        assert!(cfg.contains("Language->zh-CN\r\n"));
+        assert!(cfg.contains("CardLanguage->zh-CN\r\n"));
+        assert!(cfg.contains("PrereleaseLanguage->zh-CN\r\n"));
+        assert!(cfg.contains("Host->121.4.34.71\r\n"));
+        assert!(cfg.contains("Port->7911\r\n"));
+        let hosts1 = fs::read_to_string(root.join("Data/hosts.conf")).unwrap();
+        assert_eq!(
+            hosts1,
+            format!(
+                "{MDPRO3_HOST_NAME_ZH} 121.4.34.71 7911 \r\n706服 koishi.momobako.com 706 \r\n"
+            )
+        );
+        let hosts2 = fs::read_to_string(root.join("Data/hosts2.conf")).unwrap();
+        assert_eq!(
+            hosts2,
+            "706_Ladder 121.4.34.71 7911 \r\nKoishiPro_JP jp.example.com 7911 \r\n"
+        );
+
+        // Inspect packed .ypk entries and verify whitelist + zh-CN locale assets.
+        {
+            let mut archive = zip::ZipArchive::new(fs::File::open(&ypk_zh).unwrap()).unwrap();
+            let mut cards = Vec::new();
+            archive
+                .by_name("cards.cdb")
+                .unwrap()
+                .read_to_end(&mut cards)
+                .unwrap();
+            assert_eq!(cards, asset(&root, "zh-CN/cards.cdb").unwrap());
+            let mut strings = Vec::new();
+            archive
+                .by_name("strings.conf")
+                .unwrap()
+                .read_to_end(&mut strings)
+                .unwrap();
+            assert_eq!(strings, asset(&root, "zh-CN/strings.conf").unwrap());
+            let mut banlist = Vec::new();
+            archive
+                .by_name("lflist.conf")
+                .unwrap()
+                .read_to_end(&mut banlist)
+                .unwrap();
+            assert_eq!(banlist, asset(&root, "lflist.whitelist.conf").unwrap());
+            let banlist_str = std::str::from_utf8(&banlist).unwrap();
+            assert!(banlist_str.contains("\n$whitelist\n"));
+            let card_entries = banlist_str
+                .lines()
+                .filter(|line| {
+                    let t = line.trim();
+                    !t.is_empty()
+                        && !t.starts_with('#')
+                        && !t.starts_with('!')
+                        && !t.starts_with('$')
+                })
+                .count();
+            assert_eq!(card_entries, 5267);
+        }
+
+        // Changing assistant ui.language and server address updates .ypk, config.conf, and overwrites named host entries in place.
+        let mut config = settings::load(&root).unwrap();
+        config.ui.language = "en".into();
+        config.server.game_host = "ladder.example.test".into();
+        config.server.game_port = 7912;
+        prepare_launch(&root, &config).unwrap();
+        let ypk_en = root.join("Expansions/srvpro-1103-en-US.ypk");
+        assert!(ypk_en.is_file());
+        assert!(!ypk_zh.exists());
+        let cfg_en = fs::read_to_string(root.join("Data/config.conf")).unwrap();
+        assert!(cfg_en.contains("Language->en-US\r\n"));
+        assert!(cfg_en.contains("CardLanguage->en-US\r\n"));
+        assert!(cfg_en.contains("PrereleaseLanguage->en-US\r\n"));
+        let hosts1_updated = fs::read_to_string(root.join("Data/hosts.conf")).unwrap();
+        assert_eq!(
+            hosts1_updated,
+            format!("{MDPRO3_HOST_NAME_ZH} ladder.example.test 7912 \r\n706服 koishi.momobako.com 706 \r\n")
+        );
+        let hosts2_updated = fs::read_to_string(root.join("Data/hosts2.conf")).unwrap();
+        assert_eq!(
+            hosts2_updated,
+            "706_Ladder ladder.example.test 7912 \r\nKoishiPro_JP jp.example.com 7911 \r\n"
+        );
+
+        // Deleting .ypk in MDPro3 UI is detected as inactive/re-switchable, not stuck dirty.
+        fs::remove_file(&ypk_en).unwrap();
+        let after_delete = state(&root).unwrap();
+        assert!(!after_delete.installed);
+        assert!(!after_delete.needs_recovery);
+        prepare_launch(&root, &config).unwrap();
+
+        let reinstalled = install(&root).unwrap();
+        assert!(reinstalled.installed);
+        assert!(ypk_zh.is_file());
+
+        // Restore removes managed .ypk and keeps unrelated player .ypk intact.
+        let restored = restore(&root).unwrap();
+        assert!(!restored.installed);
+        assert!(!ypk_zh.exists());
+        assert!(!state_path(&root).exists());
+        assert_eq!(
+            fs::read(root.join("Expansions/user.ypk")).unwrap(),
+            b"player expansion"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn mdpro3_falls_back_to_ui_language_when_config_missing() {
+        let root = std::env::temp_dir().join(format!("srvpro-env-mdpro3-fb-{}", Uuid::new_v4()));
+        fs::create_dir_all(root.join("MDPro3_Data")).unwrap();
+        fs::write(root.join("MDPro3.exe"), b"MZ").unwrap();
+
+        let installed = install(&root).unwrap();
+        assert!(installed.installed);
+        assert!(root.join("Expansions/srvpro-1103-zh-CN.ypk").is_file());
+        restore(&root).unwrap();
+        assert!(!root.join("Expansions/srvpro-1103-zh-CN.ypk").exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

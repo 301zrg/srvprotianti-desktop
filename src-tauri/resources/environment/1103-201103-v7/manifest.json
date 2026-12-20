@@ -25,7 +25,9 @@
       "correctedTextCount": 1,
       "errataDualTextCardCount": 276,
       "singleTextCorrectionCount": 21,
-      "effectHintFieldCount": 48
+      "effectHintFieldCount": 48,
+      "translation": "./zh-CN/translation.conf",
+      "translationSha256": "aa667d5c96b52bf3d317d313061dc29d8c5858944f23d2c8ac5d16769a498ac9"
     },
     "en-US": {
       "cards": "./en-US/cards.cdb",
@@ -39,7 +41,9 @@
       "correctedTextCount": 0,
       "errataDualTextCardCount": 276,
       "singleTextCorrectionCount": 20,
-      "effectHintFieldCount": 55
+      "effectHintFieldCount": 55,
+      "translation": "./en-US/translation.conf",
+      "translationSha256": "88647e909e2fe324120e3d37ad9e03c7364ac1941f6afb6202608449c095d9a6"
     },
     "ja-JP": {
       "cards": "./ja-JP/cards.cdb",
@@ -53,7 +57,9 @@
       "correctedTextCount": 0,
       "errataDualTextCardCount": 276,
       "singleTextCorrectionCount": 21,
-      "effectHintFieldCount": 47
+      "effectHintFieldCount": 47,
+      "translation": "./ja-JP/translation.conf",
+      "translationSha256": "baf720c27216af22cac80e1f2a6a05b4562e892e0c87e2d2a7586705f79847f6"
     },
     "ko-KR": {
       "cards": "./ko-KR/cards.cdb",
@@ -67,8 +73,11 @@
       "correctedTextCount": 0,
       "errataDualTextCardCount": 276,
       "singleTextCorrectionCount": 20,
-      "effectHintFieldCount": 48
+      "effectHintFieldCount": 48,
+      "translation": "./ko-KR/translation.conf",
+      "translationSha256": "909b3b01bd5024e72cd7e1bde9c277b54547523e3799bbf330a517e6c611a549"
     }
   },
-  "banlistSha256": "ea375c0874c8674aac515e6020aa7db85b372608eebeb15e6896fc108143a1cc"
+  "banlistSha256": "ea375c0874c8674aac515e6020aa7db85b372608eebeb15e6896fc108143a1cc",
+  "whitelistBanlistSha256": "95d152cfd1de24d552bb0808d0e0816cd5804e02ecd88b05ee6c1a8ddc805cae"
 }
