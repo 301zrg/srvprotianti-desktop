@@ -19,7 +19,7 @@ DEFAULT_ENV_DIR = (
     / "src-tauri"
     / "resources"
     / "environment"
-    / "1103-201103-v7"
+    / "1103-201103-v8"
 )
 
 

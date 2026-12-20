@@ -28,8 +28,8 @@ jobs:
         run: npm run check
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - name: Fetch pinned v3 migration fixture
-        run: git fetch --no-tags --depth=1 origin c2faf62ad3963e0c139df63424ccf26d0f2a9ff8
+      - name: Fetch pinned v3 and v7 migration fixtures
+        run: git fetch --no-tags --depth=1 origin c2faf62ad3963e0c139df63424ccf26d0f2a9ff8 eb21a917b192c037010b8f30e7ed6583a33639f8
       - name: Test Rust behavior
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build desktop application

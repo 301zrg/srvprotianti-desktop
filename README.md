@@ -4,7 +4,7 @@
 
 **下载：[最新版 Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)**　解压后把全部内容直接放进 YGOPro、KoishiPro、YGOPro2 或 MDPro3 的根目录（保留 `srvprotianti-desktop-data` 文件夹），运行助手即可。
 
-> 当前版本 v0.2.10（新增 YGOPro2 与 MDPro3 客户端支持，含 1103-201103-v7 四语卡库与 1.0.11 签名页面）。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
+> 当前版本 v0.2.11（含 YGOPro2/MDPro3 支持、1103-201103-v8 四语卡库与 1.0.12 签名页面）。旧裁定脚本的更新通道照常维护，在设置页点“检查并更新”即可拿到最新脚本。
 
 - 不想装软件：直接用网页版 <https://ocg1103nexus.com>
 - 有问题：[Discord](https://discord.gg/mkRz8mWRdq)
@@ -12,7 +12,7 @@
 
 **English:** A small Windows helper for YGOPro / KoishiPro / YGOPro2 / MDPro3 players of the Yu-Gi-Oh! OCG **"1103" format** (March 2011 banlist, Master Rule 2): one-click ranked matchmaking, automatic updates of the old-ruling scripts, the 1103 card pool and banlist, and opening decks and replays straight from the ladder website.
 **Download the [latest Windows ZIP](https://github.com/301zrg/srvprotianti-desktop/releases/latest)** and extract everything into your YGOPro, KoishiPro, YGOPro2, or MDPro3 root folder (keep the `srvprotianti-desktop-data` folder).
-Current release: v0.2.10 (adds YGOPro2 and MDPro3 client support; bundles the `1103-201103-v7` 4-language card pool and signed page package `1.0.11`). Script updates are delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
+Current release: v0.2.11 (supports YGOPro, KoishiPro, YGOPro2, and MDPro3; bundles the `1103-201103-v8` 4-language card pool and signed page package `1.0.12`). Script updates are delivered through *Check and update* in Settings. Prefer not to install anything? Play in the browser at <https://ocg1103nexus.com>. Questions: [Discord](https://discord.gg/mkRz8mWRdq).
 
 > **维护者声明（关于 Anthropic / Claude）**
 > 本项目依法继续遵循原仓库的 GNU AGPLv3 协议（详见 `LICENSE`），本声明**不构成**对该协议的任何法律附加限制，也不影响除下文提及主体以外的任何个人、玩家、开发者或社区组织正常使用、修改和分发本项目。
@@ -32,7 +32,7 @@ Current release: v0.2.10 (adds YGOPro2 and MDPro3 client support; bundles the `1
 
 放在 YGOPro 或 KoishiPro 根目录的 Windows 桌面客户端。独立签名页面更新自 v0.2.0 起提供，正式版本见 [Releases](https://github.com/301zrg/srvprotianti-desktop/releases)。需求与验收范围见 [DESIGN.md](DESIGN.md)。
 
-2026-12-20 核验：当前版本 [v0.2.10](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.10)（新增 YGOPro2 与 MDPro3 客户端支持，随包 `1103-201103-v7` 四语卡库）与签名页面包 `1.0.11`（新增 `/rulings.html` 旧裁定查询页）。独立页面更新在下载成功后的下一次启动启用。
+2026-12-20 核验：当前版本 [v0.2.11](https://github.com/301zrg/srvprotianti-desktop/releases/tag/v0.2.11)（支持 YGOPro / KoishiPro / YGOPro2 / MDPro3，随包 `1103-201103-v8` 四语卡库）与签名页面包 `1.0.12`。独立页面更新在下载成功后的下一次启动启用。
 
 维护者从 [当前实现架构](docs/ARCHITECTURE.md) 查看模块、调用流程、文件归属和构建发布关系；该文档区分已实现行为、设计目标与尚待游戏实测的项目。
 每次改动按 [架构维护规范](docs/ARCHITECTURE.md#9-架构影响与图文同步) 判断影响；关系变化时同步对应图和说明，现有图文准确且已覆盖时保留。
@@ -84,7 +84,7 @@ Windows CI 每次构建提供用于检查的 ZIP 和版本清单 artifact。维�
 
 v0.2.6 起，旧安装记录无法证明某份备份来源时，会逐文件要求选择“移除覆盖并跟随目标规则”或“恢复我的原文件”；取消则不应用本次更新，备份始终保留。仅凭原文件与首次安装版本不同，不能认定它是玩家自己的文件。设置页和录像切换共用该流程；需要配套页面 1.0.9，旧页面遇到待确认备份会停止并报错，不会继续启动录像。这里只管理 706 覆盖层，不按录像自动替换 Core、卡库、基础脚本或禁卡表。
 
-“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5267 张卡池、2011.3.1 禁卡表、YGOPro2 四语界面翻译（`translation.conf`）及供 MDPro3 使用的白名单禁卡表（`lflist.whitelist.conf`，由 `scripts/generate-whitelist-lflist.py` 预生成），安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 备份并替换根目录 `cards.cdb`、`strings.conf` 与 `expansions/lflist.conf`；YGOPro2 备份并替换 `cdb/cards.cdb`、`config/lflist.conf`、`config/strings.conf` 与 `config/translation.conf`，并将当前天梯主机写入 `config/hosts.conf` 首行；MDPro3 则采用非破坏性方式，按助手当前界面语言生成 `Expansions/srvpro-1103-<lang>.ypk`（含 1103 卡库、文字与 `$whitelist` 禁卡表），并同步写入 `Data/config.conf` 的 `Host`/`Port` 与 `Data/hosts.conf`（`706天梯`）/ `Data/hosts2.conf`（`706_Ladder`）预设条目，还原时直接删除该扩展包。每次通过助手启动 MDPro3 时还会同步 `Data/config.conf` 的 `Language`、`CardLanguage` 与 `PrereleaseLanguage`（MDPro3 无独立语音语言配置项）。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
+“安装／更新 1103 环境”与旧脚本更新互相独立。环境资源随 ZIP 提供，含四种语言的 5392 张卡池（含 125 张新增异画）、2011.3.1 禁卡表、YGOPro2 四语界面翻译（`translation.conf`）及供 MDPro3 使用的白名单禁卡表（`lflist.whitelist.conf`，由 `scripts/generate-whitelist-lflist.py` 预生成），安装本身无需联网。KoishiPro 从普通 `locales/zh-CN`、`ja-JP`、`en-US`、`ko-KR` 克隆出对应 `1103_` 目录，替换卡池、文字并添加当前天梯主机到 `servers.conf`；原版 YGOPro 备份并替换根目录 `cards.cdb`、`strings.conf` 与 `expansions/lflist.conf`；YGOPro2 备份并替换 `cdb/cards.cdb`、`config/lflist.conf`、`config/strings.conf` 与 `config/translation.conf`，并将当前天梯主机写入 `config/hosts.conf` 首行；MDPro3 则采用非破坏性方式，按助手当前界面语言生成 `Expansions/srvpro-1103-<lang>.ypk`（含 1103 卡库、文字与 `$whitelist` 禁卡表），并同步写入 `Data/config.conf` 的 `Host`/`Port` 与 `Data/hosts.conf`（`706天梯`）/ `Data/hosts2.conf`（`706_Ladder`）预设条目，还原时直接删除该扩展包。每次通过助手启动 MDPro3 时还会同步 `Data/config.conf` 的 `Language`、`CardLanguage` 与 `PrereleaseLanguage`（MDPro3 无独立语音语言配置项）。安装和恢复前须退出游戏；设置页可一键恢复原文件。启动游戏时会同步当前界面语言及游戏服务器地址；若需要改动文件而游戏仍在运行，会先要求退出。程序不会为其他语言生成环境，亦不会自动更新游戏本体或禁卡表。
 
 使用 MDPro3 时的录像与隐私说明：MDPro3 录制的 `.yrp3d` 会在对局头记录登录串（若包含 `$密码`，请勿直接外发 `.yrp3d` 文件）；对局结束后须在客户端弹窗中手动点击“保存录像”，中途强退或直接离开不会自动保存；此外 `.yrp3d` 文件头会记录 `MasterRule = 3`（内嵌 `.yrp` 决斗数据本身不受影响）。YGOPro2 则会在对局结束返回时自动保存完整 `.yrp3d` 且仅记录纯昵称。
 
@@ -104,9 +104,9 @@ v0.2.6 起，旧安装记录无法证明某份备份来源时，会逐文件要�
 - **YGOPro2:** Does not support `$whitelist` banlists (uses backup/replace on `cdb/` and `config/`); 706 scripts are written directly into root `script/` (backing up original files on first overwrite). **Note:** *Undo last update* only rolls back the most recent script update—after multiple updates, restore the original environment here and let the client restore its original `script/` before updating YGOPro2.
 - **Both YGOPro2 & MDPro3:** No `-k` flag and no empty deck-editor / replay-list CLI flags; both split `special.lua` across boot scripts to stay under PercyOCG's 256 KB buffer limit. Restore the original environment and old-ruling scripts before running MyCard or built-in client updaters.
 
-原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v7/manifest.json`。
+原文件备份与安装清单保存在 `srvprotianti-desktop-data/environment-backups/` 和 `environment-state.json`。恢复前会核对本程序托管的资源文件；若玩家后来手动修改，程序停止并保留修改与备份，避免误覆盖。游戏运行后可能自行改写 `system_user.conf`，因此恢复时只还原本程序管理的禁卡表选项及 KoishiPro 语言选项，保留游戏写入的昵称等其他设置。若曾因该文件变化而中断恢复，关闭游戏后使用新版桌面助手再点击“恢复原环境”即可继续。成功恢复后备份目录仍保留，确认游戏正常后可自行清理该目录。资源来源及校验数据见 `src-tauri/resources/environment/1103-201103-v8/manifest.json`。
 
-自 v0.2.9 起随包资源为 1103-201103-v7，四语仍为 5267 个原始 ID，勘误前后文本对照增加至 276 个 ID（含异画）。v1、v2 或 v3 已安装环境在下次从助手启动游戏（或点击“安装／更新 1103 环境”）时就地迁移四语卡库，禁限表和 strings.conf 不变。托管文件被手动修改或游戏仍在运行时不会迁移；原始文件备份保持不变。要退回旧版，须先在新版中恢复原环境。
+自 v0.2.11 起随包资源为 1103-201103-v8，四语扩充至 5392 个原始 ID（新增 125 张异画），勘误前后文本对照更新至 281 个 ID，并同步更新四语 strings.conf 系列名与 MDPro3 白名单禁卡表。v1–v7 已安装环境在下次从助手启动游戏（或点击“安装／更新 1103 环境”）时就地迁移四语卡库与字典，禁限表不变。托管文件被手动修改或游戏仍在运行时不会迁移；原始文件备份保持不变。要退回旧版，须先在新版中恢复原环境。
 
 ## 页面来源与许可
 

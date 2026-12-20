@@ -1,7 +1,7 @@
 {
   "name": "srvprotianti-desktop",
   "private": true,
-  "version": "0.2.10",
+  "version": "0.2.11",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -10,7 +10,6 @@
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build:web": "npm run predev && vite build --outDir dist",
     "build": "tauri build --no-bundle",
-    "build:installer": "tauri build",
     "package:portable": "node scripts/package-portable.mjs",
     "package:pages": "node scripts/page-package.mjs",
     "test:pages": "node --test scripts/page-package.test.mjs scripts/rebuild-page-package.test.mjs scripts/publish-page-package.test.mjs scripts/sync-web-source.test.mjs",
