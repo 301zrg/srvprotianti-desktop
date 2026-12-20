@@ -1770,9 +1770,8 @@ mod tests {
     }
 
     fn published_asset(commit: &str, version: &str, path: &str) -> Vec<u8> {
-        let reference = format!(
-            "{commit}:src-tauri/resources/environment/1103-201103-{version}/{path}"
-        );
+        let reference =
+            format!("{commit}:src-tauri/resources/environment/1103-201103-{version}/{path}");
         let output = std::process::Command::new("git")
             .arg("-C")
             .arg(env!("CARGO_MANIFEST_DIR"))
