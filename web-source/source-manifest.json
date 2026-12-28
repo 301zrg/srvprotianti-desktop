@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatorVersion": 1,
-  "websiteCommit": "05efbb66d9f253051b8f9974c02ea2e63f37ece1",
-  "websiteBaseCommit": "05efbb66d9f253051b8f9974c02ea2e63f37ece1",
+  "websiteCommit": "ec2529427b5a9c1770fc9dfd6137607be84dece8",
+  "websiteBaseCommit": "ec2529427b5a9c1770fc9dfd6137607be84dece8",
   "sourceFiles": [
     {
       "path": "intro.html",
@@ -47,7 +47,7 @@
     {
       "path": "rulings.html",
       "size": 3075,
-      "sha256": "da6b1c1954ce57fde870aabcfdc8b7c2e60dacfdc76ede6229803a38f179974e"
+      "sha256": "ecfb63ec04f5f967c9c05f91f3a28be58b215389898d3cf853017e05c58955ef"
     },
     {
       "path": "assets/common.css",
@@ -56,8 +56,8 @@
     },
     {
       "path": "assets/rulings.css",
-      "size": 13178,
-      "sha256": "67fa241302cc3e74230b3e3997468fc6d79e8ea97274474b87e7476ccefdc3ab"
+      "size": 13491,
+      "sha256": "11c4b677a0b61cf75cd96fb1fc2c0e9ec19de5c7353021a323cddfd1e5fccd3b"
     },
     {
       "path": "assets/site-shell.js",
@@ -72,27 +72,27 @@
     {
       "path": "assets/rulings-manifest.json",
       "size": 505,
-      "sha256": "9cdf871c425f210d41b28f22f91784c15364dd5725a59fd35140300c9cc617e6"
+      "sha256": "5407a4f35c09840386b64a4afeb4cab114c444502b7ea13914441460867f3326"
     },
     {
       "path": "assets/rulings-zh.json",
-      "size": 114777,
-      "sha256": "b779516adc82b865e2e01d37a182c94dc2c2087ff58027af4e217f1815d5304e"
+      "size": 155119,
+      "sha256": "a98950adc2e466694045dcbf3821bbe0a01b1bc8cc23671bbecbcf62d02a17c0"
     },
     {
       "path": "assets/rulings-ja.json",
-      "size": 128450,
-      "sha256": "f97cdc56a5fb31e405c6abe930f67d5bd639a508c84a10ea224e62c2ece70882"
+      "size": 171357,
+      "sha256": "f68283d54746946e93c4fe7b975fd2594485bd4db266eab78d99ebc4281e380d"
     },
     {
       "path": "assets/rulings-en.json",
-      "size": 119899,
-      "sha256": "faa497c1635f06c083b7646b611bc17dd6763fd0b6b586ae1f1032e77affce85"
+      "size": 160432,
+      "sha256": "bfa01c8e4ad89ace93af8d6da71f113bf3b746617b6d7f2ca6e93fd0243de0ad"
     },
     {
       "path": "assets/rulings-ko.json",
-      "size": 124912,
-      "sha256": "85442d1a860ea9a70437cdb15e2e27702c10d7805559d1b4f3b5d269195476a3"
+      "size": 166459,
+      "sha256": "66d983da164c9b55cf8b1749bec2fc381cdac4e85a27898d10223f2be1dfaba2"
     },
     {
       "path": "assets/stats-export.js",
@@ -179,7 +179,7 @@
     {
       "path": "rulings.html",
       "size": 2860,
-      "sha256": "0d4e913a631494116608f265ce53531c42b825c5ea8c5b31041818c22309cec0"
+      "sha256": "e63d0ae9417cfbe98cb48cba920352b1201b50c3adb42ab39929a8f8afc6bbbb"
     },
     {
       "path": "common.css",
@@ -188,8 +188,8 @@
     },
     {
       "path": "rulings.css",
-      "size": 13178,
-      "sha256": "67fa241302cc3e74230b3e3997468fc6d79e8ea97274474b87e7476ccefdc3ab"
+      "size": 13491,
+      "sha256": "11c4b677a0b61cf75cd96fb1fc2c0e9ec19de5c7353021a323cddfd1e5fccd3b"
     },
     {
       "path": "site-shell.js",
@@ -204,27 +204,27 @@
     {
       "path": "rulings-manifest.json",
       "size": 505,
-      "sha256": "9cdf871c425f210d41b28f22f91784c15364dd5725a59fd35140300c9cc617e6"
+      "sha256": "5407a4f35c09840386b64a4afeb4cab114c444502b7ea13914441460867f3326"
     },
     {
       "path": "rulings-zh.json",
-      "size": 114777,
-      "sha256": "b779516adc82b865e2e01d37a182c94dc2c2087ff58027af4e217f1815d5304e"
+      "size": 155119,
+      "sha256": "a98950adc2e466694045dcbf3821bbe0a01b1bc8cc23671bbecbcf62d02a17c0"
     },
     {
       "path": "rulings-ja.json",
-      "size": 128450,
-      "sha256": "f97cdc56a5fb31e405c6abe930f67d5bd639a508c84a10ea224e62c2ece70882"
+      "size": 171357,
+      "sha256": "f68283d54746946e93c4fe7b975fd2594485bd4db266eab78d99ebc4281e380d"
     },
     {
       "path": "rulings-en.json",
-      "size": 119899,
-      "sha256": "faa497c1635f06c083b7646b611bc17dd6763fd0b6b586ae1f1032e77affce85"
+      "size": 160432,
+      "sha256": "bfa01c8e4ad89ace93af8d6da71f113bf3b746617b6d7f2ca6e93fd0243de0ad"
     },
     {
       "path": "rulings-ko.json",
-      "size": 124912,
-      "sha256": "85442d1a860ea9a70437cdb15e2e27702c10d7805559d1b4f3b5d269195476a3"
+      "size": 166459,
+      "sha256": "66d983da164c9b55cf8b1749bec2fc381cdac4e85a27898d10223f2be1dfaba2"
     },
     {
       "path": "stats-export.js",
